@@ -2,10 +2,15 @@ name: Release
 
 # Builds the APK with the real key. Two ways to start it, see RELEASING.md:
 # - Actions > Android build > Run workflow with "signed" ticked: gives back the APK to test, and publishes nothing.
-# - A tag like v1.0-beta1: puts the APK on a DRAFT release, which nobody else sees until "Publish release" is pressed.
+# - Actions > Release > Run workflow on main: puts the APK on a DRAFT release, which nobody else sees.
+#   Pressing "Publish release" makes it public and creates the tag, such as v1.0-beta1.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: "Make a draft release"
+        type: boolean
+        default: true
   workflow_call:
 
 permissions:
@@ -18,15 +23,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the secrets, and for a tag its name and notes
+      - name: Check the secrets, and for a release its notes
         env:
           KEY: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          DRAFT: ${{ inputs.draft }}
         run: |
           version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
           [ -n "$KEY" ] && [ -n "$PASSWORD" ] || { echo "::error::Add the two signing secrets first, see RELEASING.md"; exit 1; }
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, but versionName is $version"; exit 1; }
+          if [ "$DRAFT" = "true" ]; then
             [ -f "release-notes/$version.md" ] || { echo "::error::release-notes/$version.md is missing"; exit 1; }
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
@@ -68,7 +73,7 @@ jobs:
           path: dist/
 
       - name: Draft release
-        if: github.ref_type == 'tag'
+        if: inputs.draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -77,4 +82,4 @@ jobs:
             printf '\n**SHA-256 of the APK**\n\n```text\n%s\n```\n' "$(cut -d' ' -f1 "dist/vst-what-changed-$VERSION.apk.sha256")"
           } > "$RUNNER_TEMP/notes.md"
           case "$VERSION" in *beta*) pre=--prerelease ;; *) pre= ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/* --draft $pre --verify-tag --title "VST What Changed $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" dist/* --draft $pre --target "$GITHUB_SHA" --title "VST What Changed $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

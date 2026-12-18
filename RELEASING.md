@@ -33,9 +33,8 @@ On GitHub, open Settings > Secrets and variables > Actions > New repository secr
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` and add `release-notes/<version>.md`.
 2. Actions > Android build > Run workflow, once as it is (tests on an emulated phone) and once with **signed** ticked.
    The second run gives back the real APK. Install and test it.
-3. Create the tag, for example `git tag v1.0-beta1 && git push origin v1.0-beta1`. The **Release** workflow makes a draft
-   release with the APK and its SHA-256. Versions with "beta" in the name are marked as a pre-release.
-4. Install the draft's APK over the old version, then press **Publish release**.
+3. Actions > Release > Run workflow on `main`. It makes a draft release with the APK and its SHA-256. Versions with "beta" in the name are marked as a pre-release.
+4. Install the draft's APK over the old version, then press **Publish release**. That also creates the tag.
 
 A test build (`what-changed-<version>-test`) is a separate app, "VST What Changed Test", so both can be on one phone.
 

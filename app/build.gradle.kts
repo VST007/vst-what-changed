@@ -13,7 +13,6 @@ android {
         minSdk = 33
         targetSdk = 36
         // 1.2.3 -> 10203, so 1.0 is 10000 and its betas are 9901, 9902... Raise both every time.
-        // The git tag must be "v" + versionName.
         versionCode = 9901
         versionName = "1.0-beta1"
     }
