@@ -1,6 +1,6 @@
 # VST What Changed
 
-[![Downloads](https://img.shields.io/github/downloads/VST007/vst-what-changed/total?label=downloads)](https://github.com/VST007/vst-what-changed/releases) [![Release](https://img.shields.io/github/v/release/VST007/vst-what-changed?include_prereleases&label=release)](https://github.com/VST007/vst-what-changed/releases)
+[![Downloads](https://img.shields.io/github/downloads/VST007/vst-what-changed/total?label=downloads&color=F2B84B)](https://github.com/VST007/vst-what-changed/releases) [![Release](https://img.shields.io/github/v/release/VST007/vst-what-changed?include_prereleases&label=release)](https://github.com/VST007/vst-what-changed/releases)
 
 See what a system update changed on your phone. A free, open-source Android app from the VelianSpeaksTech channel.
 
