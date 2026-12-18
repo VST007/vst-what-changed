@@ -9,6 +9,9 @@ removed and updated system apps, the security patch, kernel, GPU driver and mode
 
 **This is a beta.** It is made for **Samsung Galaxy and Google Pixel** phones. Other brands get the basics.
 
+**Private by design.** No internet permission, no ads, no accounts, no tracking. The app sees the list of your apps, but never looks
+inside your own ones, and nothing leaves your phone unless you share it: [what the app reads, and why](PRIVACY.md).
+
 <p align="center">
   <img src="docs/screenshots/welcome.webp" width="31%" alt="The first screen: save a snapshot before you update">
   <img src="docs/screenshots/result.webp" width="31%" alt="The result after an Android beta update on a Pixel 10 Pro: 34 of 379 system apps changed">
@@ -46,8 +49,6 @@ The HTML report, opened on a computer:
 
 Android hides some things from apps: a new look without new texts, features switched on later from a server, most hidden
 settings, and changes inside the camera or modem firmware. So the app never claims to show everything.
-
-No ads, no accounts, no tracking, no internet permission: see [PRIVACY.md](PRIVACY.md).
 
 ## Problems
 
