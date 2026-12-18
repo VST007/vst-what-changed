@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:">
+<title>{{TITLE}}</title>
+<style>
+@font-face{font-family:"Space Grotesk";font-weight:300 700;src:url(data:font/ttf;base64,{{FONT}})}
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0E1014;color:#EEEBE4;font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1000px;margin:0 auto;padding:24px 20px 48px}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:center}
+.mark{display:flex;align-items:center;gap:12px}
+.mark b,h1,h2{font-family:"Space Grotesk",sans-serif;font-weight:600}
+.phone span,.dim,footer,small{color:#A7ABB3}
+h1{font-size:clamp(48px,13vw,112px);line-height:1.1;letter-spacing:-.02em;margin:40px 0 12px}
+h1.long{font-size:clamp(24px,5vw,44px);letter-spacing:0}
+h1 span,h1 i,.v{color:#A7ABB3}
+i{font-style:normal}
+em{font-style:normal;color:#F2B84B}
+p{margin:4px 0}
+.lead{font-size:20px}
+.warn{background:#1D2027;border-radius:12px;padding:12px 14px;margin:14px 0}
+.squares{display:flex;flex-wrap:wrap;gap:4px;margin:32px 0 12px}
+.squares s,.squares a{width:13px;height:13px;border-radius:3px;background:#3A404A}
+.squares a{background:#F2B84B}
+.squares a:hover,.squares a:focus-visible{outline:2px solid #EEEBE4}
+.tools{position:sticky;top:0;background:#0E1014;padding:12px 0;display:flex;gap:10px;margin-top:20px;z-index:1}
+.tools[hidden]{display:none}
+input,button{font:inherit;color:#EEEBE4;background:#1D2027;border:1px solid #3A404A;border-radius:24px;padding:10px 18px;min-height:48px}
+input{flex:1;min-width:0}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #F2B84B;outline-offset:2px}
+h2{font-size:24px;margin:40px 0 8px}
+h2 span{color:#F2B84B}
+.row{border-top:1px solid #262A32}
+.row[hidden],section[hidden]{display:none}
+.row:target{background:#1D2027}
+summary{cursor:pointer;padding:12px 0;display:flex;flex-wrap:wrap;gap:2px 24px;justify-content:space-between;align-items:baseline;min-height:48px}
+summary::-webkit-details-marker{display:none}
+summary b{font-weight:500}
+.v{font-family:ui-monospace,"Roboto Mono",Consolas,monospace;font-size:14px}
+.row>div{padding:0 0 16px}
+ul{margin:8px 0;padding-left:20px}
+li{margin:4px 0}
+small{display:block;font:12px/1.5 ui-monospace,"Roboto Mono",Consolas,monospace}
+.tag{font-size:13px;color:#A7ABB3}
+.none{color:#A7ABB3;border-top:1px solid #262A32;padding:12px 0}
+table{width:100%;border-collapse:collapse}
+td{padding:8px 0;border-top:1px solid #1D2027;vertical-align:top}
+td+td{text-align:right;padding-left:16px;max-width:45vw}
+footer{margin-top:48px;border-top:1px solid #262A32;padding-top:16px;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+{{BODY}}
+</main>
+<script>
+(function () {
+  var rows = [].slice.call(document.querySelectorAll('.row')), q = document.getElementById('q'), all = document.getElementById('all');
+  var texts = rows.map(function (r) { return r.textContent.toLowerCase(); });
+  document.querySelector('.tools').hidden = false;
+  q.addEventListener('input', function () {
+    var want = q.value.trim().toLowerCase();
+    rows.forEach(function (r, i) { r.hidden = texts[i].indexOf(want) < 0; });
+    document.querySelectorAll('td').forEach(function (d) {
+      if (!d.previousElementSibling) d.parentNode.hidden = d.parentNode.textContent.toLowerCase().indexOf(want) < 0;
+    });
+    document.querySelectorAll('section').forEach(function (s) { s.hidden = !!want && !s.querySelector('.row:not([hidden])'); });
+  });
+  all.addEventListener('click', function () {
+    var open = all.textContent === 'Open all';
+    rows.forEach(function (r) { r.open = open; });
+    all.textContent = open ? 'Close all' : 'Open all';
+  });
+  function go() { var r = location.hash && document.getElementById(location.hash.slice(1)); if (r) r.open = true; }
+  window.addEventListener('hashchange', go);
+  go();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+name: Report a problem
+description: Something in VST What Changed doesn't work or looks wrong.
+title: "Problem: "
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public, so please don't include personal details.
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and system
+      placeholder: Galaxy S25 Ultra, One UI 9.0
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: At the bottom of the menu with the three dots.
+      placeholder: 1.0-beta1
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: A screenshot helps.
+    validations:
+      required: true

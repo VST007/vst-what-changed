@@ -1,0 +1,15 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Signing keys never go in the repo
+*.jks
+*.p12
+*.keystore
+!app/debug.keystore
+
+# Snapshots list personal apps: never commit them
+vst-snapshot*.json

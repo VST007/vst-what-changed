@@ -1,0 +1,62 @@
+package com.vst.whatchanged
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+
+private val GALAXY = mapOf(
+    "SM-S938" to "Galaxy S25 Ultra", "SM-S937" to "Galaxy S25 Edge", "SM-S936" to "Galaxy S25+", "SM-S931" to "Galaxy S25",
+    "SM-S928" to "Galaxy S24 Ultra", "SM-S926" to "Galaxy S24+", "SM-S921" to "Galaxy S24",
+    "SM-S918" to "Galaxy S23 Ultra", "SM-S916" to "Galaxy S23+", "SM-S911" to "Galaxy S23",
+)
+
+/** The name people know. Never the name they gave the phone, since that is often their own. */
+fun phoneName(): String = GALAXY[Build.MODEL.take(7)] ?: marketName
+    ?: if (Build.MODEL.startsWith(Build.MANUFACTURER, ignoreCase = true) || Build.MANUFACTURER == "Google") Build.MODEL
+    else "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
+
+/** OPPO and others call the phone "PLX110" or so, and keep the name from the box in a place of their own. */
+private val marketName: String? by lazy {
+    val places = listOf(
+        "ro.vendor.oplus.market.enname", "ro.vendor.oplus.market.name", "ro.oppo.market.enname", "ro.oppo.market.name",
+        "ro.product.marketname", "ro.vivo.market.name", "ro.config.marketing_name",
+    )
+    places.firstNotNullOfOrNull { name ->
+        runCatching { Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, name) as String }.getOrNull()?.trim()?.ifEmpty { null }
+    }?.let { if (Build.MANUFACTURER.equals("OPPO", ignoreCase = true)) it.removePrefix("OPPO ") else it }
+}
+
+/** Brands hide this screen in different places, so fall back to Settings. */
+fun openSoftwareUpdate(context: Context) = context.openFirst(
+    Intent("android.settings.SYSTEM_UPDATE_SETTINGS"), Intent(Settings.ACTION_DEVICE_INFO_SETTINGS), Intent(Settings.ACTION_SETTINGS),
+)
+
+fun openAppSettings(context: Context, pkg: String) =
+    context.openFirst(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)), Intent(Settings.ACTION_SETTINGS))
+
+fun openNotificationSettings(context: Context) =
+    context.openFirst(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+
+/** The official list of fixes, opened in the browser. The app itself never goes online. */
+fun openBulletin(context: Context) = context.openFirst(Intent(Intent.ACTION_VIEW, Uri.parse(bulletin().second)))
+
+fun bulletin(): Pair<String, String> = when (Build.MANUFACTURER.lowercase()) {
+    "samsung" -> "Samsung's official bulletin" to "https://security.samsungmobile.com/securityUpdate.smsb"
+    "google" -> "Google's Pixel bulletin" to "https://source.android.com/docs/security/bulletin/pixel"
+    else -> "Google's Android bulletin" to "https://source.android.com/docs/security/bulletin"
+}
+
+private fun Context.openFirst(vararg intents: Intent) {
+    for (intent in intents) {
+        try {
+            return startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            continue
+        } catch (e: SecurityException) {
+            continue
+        }
+    }
+}

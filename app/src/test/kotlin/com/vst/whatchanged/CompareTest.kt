@@ -1,0 +1,198 @@
+package com.vst.whatchanged
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** All data here is made up. */
+class CompareTest {
+    private fun app(pkg: String, version: Int = 1, system: Boolean = true, code: String? = "c1", edit: JSONObject.() -> Unit = {}) =
+        JSONObject().put("package", pkg).put("label", pkg.substringAfterLast('.')).put("versionCode", version).put("versionName", "1.$version")
+            .put("system", system).put("updatedOutsideSystem", false).put("installed", true).put("enabled", true).put("enabledSetting", 0)
+            .put("permissionsOn", JSONArray()).apply { if (code != null) put("code", code).put("resources", "r1") }.apply(edit)
+
+    private fun snap(
+        vararg apps: JSONObject, probes: Map<String, String> = emptyMap(),
+        texts: Map<String, List<Pair<String, String>>> = emptyMap(), flags: Map<String, Boolean>? = null,
+    ): JSONObject {
+        val json = JSONObject().put("apps", JSONArray(apps.toList()))
+        json.put("probes", JSONObject().apply { probes.forEach { (k, v) -> put(k, JSONObject().put("ok", true).put("value", v)) } })
+        json.put("texts", JSONObject().apply {
+            texts.forEach { (p, l) -> put(p, JSONObject().put("strings", JSONArray(l.map { JSONArray().put(it.first).put(it.second) }))) }
+        })
+        flags?.let { all -> json.put("flags", JSONObject().apply { all.forEach { (k, v) -> put(k, JSONObject().put("on", v).put("about", "About $k")) } }) }
+        return json
+    }
+
+    private fun compare(a: JSONObject, b: JSONObject, same: Boolean = true, now: (String) -> List<Pair<String, String>> = { emptyList() }) =
+        Comparer(a, b, same, now).compare()
+
+    private val settings = "com.android.settings"
+
+    @Test fun sameSnapshotShowsNothing() {
+        val s = snap(app(settings), probes = mapOf("kernel" to "6.6.1-x", "build" to "A"), texts = mapOf(settings to listOf("a" to "Hello there")), flags = mapOf("x" to true))
+        assertTrue(compare(s, JSONObject(s.toString())).changes.isEmpty())
+    }
+
+    @Test fun smallUpdateStaysCalm() {
+        val view = "com.samsung.android.smartmirroring"
+        val a = snap(app(view), app("a.b"), probes = mapOf("securityPatch" to "2026-11-05", "kernel" to "6.6.127-a", "kernelUname" to "6.6.127-a #1 Nov", "build" to "ZK4"))
+        val b = snap(app(view, 2, code = "c2"), app("a.b"), probes = mapOf("securityPatch" to "2026-12-05", "kernel" to "6.6.127-b", "kernelUname" to "6.6.127-b #1 Dec", "build" to "ZL1"))
+        val result = compare(a, b)
+        assertEquals(listOf("Security patch", "smartmirroring", "Kernel"), result.top.map { it.title })
+        val kernel = result.changes.first { it.title == "Kernel" }
+        assertEquals("Same kernel version, rebuilt for this update", kernel.seen[0])
+        assertEquals("Smart View: mirrors your screen to a TV", result.top[1].what)
+        assertEquals(FROM_UPDATE, result.top[1].label)
+    }
+
+    @Test fun storeUpdatesNeverLead() {
+        val camera = "com.google.android.GoogleCamera"
+        val change = compare(snap(app(camera)), snap(app(camera, 2) { put("updatedOutsideSystem", true) })).changes.single()
+        assertEquals(MAYBE_STORE, change.label)
+        assertEquals(0, change.score)
+    }
+
+    @Test fun changeWithoutNewVersionIsFound() {
+        val result = compare(snap(app(settings, 37)), snap(app(settings, 37, code = "c2")))
+        assertEquals("Same version, changed inside", result.changes.single().after)
+        assertTrue(result.top.isEmpty())
+    }
+
+    @Test fun oldFormatWithoutFingerprints() {
+        val change = compare(snap(app("a.b", 1, code = null)), snap(app("a.b", 2))).changes.single()
+        assertEquals("1.2", change.after)
+        assertTrue(change.seen.isEmpty())
+    }
+
+    @Test fun uninvited() {
+        val a = snap(
+            app("x.off") { put("enabledSetting", 3).put("enabled", false) }, app("x.sleep") { put("enabledSetting", 4) },
+            app("x.gone") { put("installed", false) }, app("me.personal", system = false), app("com.google.android.documentsui"),
+        )
+        val camera = JSONArray().put("android.permission.CAMERA")
+        val b = snap(
+            app("x.off"), app("x.sleep"), app("x.gone"), app("me.personal", system = false) { put("permissionsOn", camera) },
+            app("com.google.android.documentsui") { put("permissionsOn", camera) },
+        )
+        val found = compare(a, b)
+        assertEquals(setOf("off is switched on again", "gone is back", "personal: permissions switched on"), found.changes.map { it.title }.toSet())
+        assertEquals(listOf("personal: permissions switched on"), found.changes.filter { it.personal }.map { it.title })
+        assertFalse(found.top.any { it.personal })
+        assertTrue(compare(a, b, same = false).of(Group.UNINVITED).isEmpty())
+    }
+
+    private val hotspot = listOf(
+        "wifi_hotspot_devices_title" to "Connected devices", "wifi_hotspot_devices_blocked" to "Blocked devices",
+        "wifi_hotspot_devices_note" to "palm_detection",
+    )
+
+    @Test fun newTextsAreGroupedByTopic() {
+        val old = listOf("title" to "Settings", "old_name" to "Same words", "label" to "Old wording")
+        val new = listOf("title" to "Settings", "new_name" to "Same words", "label" to "New wording") + hotspot
+        val result = compare(snap(app(settings), texts = mapOf(settings to old)), snap(app(settings), texts = mapOf(settings to new)))
+        assertEquals(listOf("settings: Wifi hotspot", "settings: reworded texts"), result.changes.map { it.title })
+        assertEquals(listOf("Connected devices", "Blocked devices"), result.changes[0].seen)
+        assertEquals(CLUE, result.changes[0].label)
+    }
+
+    @Test fun checksumsAreEnough() {
+        val old = listOf("title" to "Settings")
+        val a = snap(app(settings) { put("textHashes", hashTexts(old)) })
+        val b = snap(app(settings) { put("textHashes", hashTexts(old + hotspot)) })
+        assertEquals(listOf("Connected devices", "Blocked devices"), compare(a, b) { old + hotspot }.changes.single().seen)
+    }
+
+    @Test fun hiddenNamesCompareByTextOnly() {
+        val old = List(9) { "hidden" to "Text number $it" }
+        val result = compare(snap(app("g.app"), texts = mapOf("g.app" to old)), snap(app("g.app"), texts = mapOf("g.app" to old.reversed() + ("hidden" to "Brand new text"))))
+        assertEquals(listOf("Brand new text"), result.changes.single().seen)
+        assertEquals("app: new texts", result.changes.single().title)
+    }
+
+    @Test fun tilesAndSwitches() {
+        val ui = "com.android.systemui"
+        fun tiles(list: String) = mapOf(ui to listOf("quick_settings_tiles_stock" to list))
+        val a = snap(app(ui), texts = tiles("wifi,bt"), flags = mapOf("f.one" to false, "f.two" to true))
+        val b = snap(app(ui), texts = tiles("wifi,bt,proactive_assistance"), flags = mapOf("f.one" to true, "f.two" to true, "f.three" to false))
+        val titles = compare(a, b).changes.map { it.title }
+        assertEquals("New Quick Settings tile: Proactive assistance", titles[0])
+        assertTrue("New feature switches: 1" in titles && "Feature switches turned on: 1" in titles)
+        // A "before" without switches must not make all of them look new.
+        assertFalse(compare(snap(app(ui)), b).changes.any { "switches" in it.title })
+    }
+
+    @Test fun neverMoreThanFiveAndWarnsAboutOtherModel() {
+        val a = snap(probes = mapOf("model" to "A"))
+        val b = snap(*(1..9).map { app("n.app$it") }.toTypedArray(), probes = mapOf("model" to "B"))
+        val result = compare(a, b)
+        assertEquals(5, result.top.size)
+        assertEquals(9, result.of(Group.APPS).size)
+        assertEquals(1, result.warnings.size)
+        assertNull(result.top[0].before)
+    }
+
+    @Test fun bigUpdateStillShowsTheSecurityPatch() {
+        val texts = listOf("cat_food", "dog_walk", "bird_song", "fish_tank").flatMap { t -> (1..9).map { "${t}_$it" to "Some words about $t $it".replace('_', ' ') } }
+        val a = snap(app(settings), probes = mapOf("securityPatch" to "2026-11-05"), texts = mapOf(settings to listOf("x" to "Settings")))
+        val b = snap(app(settings), app("n.one"), app("n.two"), probes = mapOf("securityPatch" to "2026-12-05"), texts = mapOf(settings to texts))
+        val top = compare(a, b).top
+        assertEquals(5, top.size)
+        assertEquals(mapOf(Group.CLUES to 3, Group.SYSTEM to 1, Group.APPS to 1), top.groupingBy { it.group }.eachCount())
+    }
+
+    @Test fun rebuiltAppsAreMinor() {
+        val all = compare(snap(app("a.b"), app(settings)), snap(app("a.b", code = "c2"), app(settings, 2))).changes
+        assertEquals(listOf(settings), all.filter { !it.minor }.map { it.pkg })
+    }
+
+    @Test fun plainTexts() {
+        assertEquals("… blocked", plain("{count, plural, =1 {# blocked} other {# blocked} }"))
+        assertEquals("Can't use previous lock", plain("{type, select, pin {Can't use PIN} other {Can't use previous lock} }"))
+        assertEquals("After … tries, done", plain("{type, select, pin {a} other {{count, plural, =1 {After # try, done} other {After # tries, done} }} }"))
+        assertEquals("Allow … to use Glow?", plain("Allow <b>%1\$s</b> to use <b>Glow</b>?"))
+        assertEquals("Broken {count, plural, =1 {x", plain("Broken {count, plural, =1 {x"))
+    }
+
+    @Test fun internalTextsAreLeftOut() {
+        assertTrue(listOf("keywords_glow", "wifi_set_precondition", "dns_hostname_purpose", "abc_search", "mtrl_chip").all(::isInternal))
+        assertFalse(isInternal("wifi_hotspot_blocked_devices_title"))
+    }
+
+    @Test fun manySimilarTopicsBecomeOne() {
+        val found = topics(listOf("pad_left_a", "pad_left_b", "pad_right_a", "pad_right_b", "pad_top_a", "pad_top_b", "wifi_x_a", "wifi_x_b", "solo").map { it to it }, false)
+        assertEquals(mapOf("Pad" to 6, "Wifi x" to 2, null to 1), found.mapValues { it.value.size })
+    }
+
+    @Test fun ordinaryUpdatesShareOneLine() {
+        val camera = "com.sec.android.app.camera"
+        val apps = listOf("a.one", "a.two", "a.three", camera)
+        val probes = mapOf("kernel" to "6.6.1-a", "kernelUname" to "x")
+        val result = compare(snap(*apps.map { app(it) }.toTypedArray(), probes = probes), snap(*apps.map { app(it, 2, code = "c2") }.toTypedArray(), probes = probes + ("kernelUname" to "y")))
+        assertEquals(listOf("camera", "3 system apps updated", "Kernel"), result.top.map { it.title })
+        assertEquals("one, three and 1 more", result.top[1].seen.single())
+        assertEquals(4, result.of(Group.APPS).size)
+    }
+
+    @Test fun tellsWhatStayedTheSame() {
+        val probes = mapOf("android" to "17 (API 37)", "oneUiProperty" to "9.0 (raw 90000)", "securityPatch" to "2026-11-05")
+        val texts = mapOf(settings to listOf("a" to "Hello there"))
+        val result = compare(snap(app(settings), probes = probes, texts = texts), snap(app(settings), probes = probes + ("securityPatch" to "2026-12-05"), texts = texts))
+        assertEquals(listOf("One UI 9.0", "Android 17"), result.same)
+        assertEquals(listOf("settings"), result.noNewTexts)
+    }
+
+    @Test fun appRemovedByTheOwnerOfAFileIsNotNew() {
+        val a = snap(app("x.gone") { put("installed", false) })
+        assertTrue(compare(a, snap(app("x.gone")), same = false).changes.isEmpty())
+    }
+
+    @Test fun textNamesStayNextToTheirTexts() {
+        val result = compare(snap(app(settings), texts = mapOf(settings to listOf("t" to "Settings"))), snap(app(settings), texts = mapOf(settings to listOf("t" to "Settings") + hotspot)))
+        assertEquals(listOf("wifi_hotspot_devices_title", "wifi_hotspot_devices_blocked"), result.changes[0].names)
+    }
+}

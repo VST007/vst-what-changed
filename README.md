@@ -1,0 +1,54 @@
+# VST What Changed
+
+[![Downloads](https://img.shields.io/github/downloads/VST007/vst-what-changed/total?label=downloads)](https://github.com/VST007/vst-what-changed/releases) [![Release](https://img.shields.io/github/v/release/VST007/vst-what-changed?include_prereleases&label=release)](https://github.com/VST007/vst-what-changed/releases)
+
+See what a system update changed on your phone. A free, open-source Android app from the VelianSpeaksTech channel.
+
+It saves a snapshot of your phone before an update, notices the update by itself, and shows what is different: new,
+removed and updated system apps, the security patch, kernel, GPU driver and modem, and clues about features that aren't out yet.
+
+**This is a beta.** It is made for **Samsung Galaxy and Google Pixel** phones. Other brands get the basics.
+
+## Install
+
+1. On your phone (Android 13 or newer), open the [releases](https://github.com/VST007/vst-what-changed/releases) and download the `.apk` file.
+2. Open it. Android may ask you to allow installs from your browser.
+3. Open the app and tap **Save a snapshot**. Do this **before** your next system update.
+
+**Already updated?** The app can't look back. You see your phone as it is now, and the first result comes after the next update.
+If someone with the same phone model shares a "before" file, you can open that instead.
+
+The app has no internet access, so it can't tell you about new versions. Look at the releases page for those.
+Each release lists the APK's SHA-256, so you can check that your download is the original file.
+
+## What it does
+
+- **Your phone now:** system apps and their versions, security patch, kernel, GPU driver and modem, sorted into groups.
+- **After an update:** one notification, then the result. The most interesting changes come first.
+- **Uninvited:** apps that came back and permissions that were switched on.
+- **Clues:** new texts and feature switches inside the system and its apps. Not confirmed: the feature may never launch.
+- **Share:** a picture for posts and videos, or one HTML file with every change that works offline. Your own apps are never in them.
+- **Snapshot files:** keep one for after a factory reset, or let others with the same phone model compare.
+
+## What it can't see
+
+Android hides some things from apps: a new look without new texts, features switched on later from a server, most hidden
+settings, and changes inside the camera or modem firmware. So the app never claims to show everything.
+
+No ads, no accounts, no tracking, no internet permission: see [PRIVACY.md](PRIVACY.md).
+
+## Problems
+
+[Report a problem](https://github.com/VST007/vst-what-changed/issues/new?template=problem.yml) (needs a free GitHub account). Issues are public.
+
+## Build it
+
+Kotlin and Jetpack Compose, minSdk 33. GitHub Actions runs the tests, builds the APK and uses the app on an emulated phone
+(`ci/smoke.py`). Making a release: [RELEASING.md](RELEASING.md).
+
+## License
+
+The code is under the [GNU General Public License v3.0](LICENSE): you may use, change and share it, and changed versions
+that you share must stay open under the same license. Fonts and libraries: [CREDITS.md](CREDITS.md).
+
+This project is not connected to Samsung, Google or any other phone maker.
