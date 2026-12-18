@@ -9,6 +9,12 @@ removed and updated system apps, the security patch, kernel, GPU driver and mode
 
 **This is a beta.** It is made for **Samsung Galaxy and Google Pixel** phones. Other brands get the basics.
 
+<p align="center">
+  <img src="docs/screenshots/welcome.webp" width="31%" alt="The first screen: save a snapshot before you update">
+  <img src="docs/screenshots/result.webp" width="31%" alt="The result after an Android beta update on a Pixel 10 Pro: 34 of 379 system apps changed">
+  <img src="docs/screenshots/share.webp" width="31%" alt="The Share screen with the picture of the result">
+</p>
+
 ## Install
 
 1. On your phone (Android 13 or newer), open the [releases](https://github.com/VST007/vst-what-changed/releases) and download the `.apk` file.
@@ -29,6 +35,12 @@ Each release lists the APK's SHA-256, so you can check that your download is the
 - **Clues:** new texts and feature switches inside the system and its apps. Not confirmed: the feature may never launch.
 - **Share:** a picture for posts and videos, or one HTML file with every change that works offline. Your own apps are never in them.
 - **Snapshot files:** keep one for after a factory reset, or let others with the same phone model compare.
+
+The HTML report, opened on a computer:
+
+<p align="center">
+  <img src="docs/screenshots/report.webp" width="100%" alt="The HTML report: the same Pixel update with the security patch, modem, build and every changed app">
+</p>
 
 ## What it can't see
 
