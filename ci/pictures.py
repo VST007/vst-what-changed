@@ -3,7 +3,12 @@ import base64, glob, io
 from PIL import Image
 
 for f in sorted(glob.glob("out/*.png")):
-    image = Image.open(f).convert("RGB")
+    try:
+        image = Image.open(f).convert("RGB")
+    except OSError as e:
+        # A screenshot can break off on its way out of the emulator. That says nothing about the app.
+        print("not readable:", f, e)
+        continue
     image.thumbnail((1280, 720) if "picture-" in f else (480, 1100))
     data = io.BytesIO()
     image.save(data, "WEBP", quality=70)
