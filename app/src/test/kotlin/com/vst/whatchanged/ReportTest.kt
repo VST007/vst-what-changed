@@ -95,9 +95,9 @@ class ReportTest {
     }
 
     @Test fun twoSnapshotsOnOneDayShowTheTime() {
-        assertEquals("16 Dec 2026 22:05" to "16 Dec 2026 22:05", snapshotDates(report(facts("A"), facts("B"))))
+        assertEquals("16 Dec 2026 22:05" to "16 Dec 2026 22:05", snapshotDates(facts("A"), facts("B")))
         val later = Facts("samsung X", "", "B", "17", null, null, null, "2026-12-19T10:00:00+02:00", 1)
-        assertEquals("16 Dec 2026" to "19 Dec 2026", snapshotDates(report(facts("A"), later)))
+        assertEquals("16 Dec 2026" to "19 Dec 2026", snapshotDates(facts("A"), later))
         assertEquals("Camera, Phone, com.a.b", smallNames(listOf("Camera", "com.a.b", "Phone", "Camera").map { app(it) }))
     }
 }

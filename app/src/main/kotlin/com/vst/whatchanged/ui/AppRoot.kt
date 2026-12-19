@@ -43,9 +43,9 @@ import com.vst.whatchanged.breakable
 import com.vst.whatchanged.buildName
 import com.vst.whatchanged.buildNames
 import com.vst.whatchanged.canNotify
-import com.vst.whatchanged.niceDate
 import com.vst.whatchanged.openUpdatePage
 import com.vst.whatchanged.phoneName
+import com.vst.whatchanged.snapshotDates
 import com.vst.whatchanged.snapshotName
 
 @Composable
@@ -127,10 +127,11 @@ fun AppRoot(model: MainViewModel) {
     model.saveChoice?.let { choice ->
         val close = { model.saveChoice = null }
         val (before, now) = buildNames(choice.older.facts, choice.now)
+        val (beforeDay, nowDay) = snapshotDates(choice.older.facts, choice.now)
         Window("Save as file", close) {
             Text("Which snapshot? Your own apps are never in the file.", Modifier.padding(bottom = 12.dp), style = text(15, 22, Muted))
-            Choice("This phone now", "$now, ${niceDate(choice.now.createdAt, short = true)}") { close(); save(choice.now, now, null) }
-            Choice("Before the update", "$before, ${niceDate(choice.older.facts.createdAt, short = true)}") { close(); save(choice.older.facts, before, choice.older.name) }
+            Choice("This phone now", "$now, $nowDay") { close(); save(choice.now, now, null) }
+            Choice("Before the update", "$before, $beforeDay") { close(); save(choice.older.facts, before, choice.older.name) }
             HorizontalDivider(Modifier.padding(bottom = 16.dp), color = LineSoft)
             QuietButton("Cancel", onClick = close)
         }

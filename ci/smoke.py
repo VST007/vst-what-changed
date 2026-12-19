@@ -502,6 +502,8 @@ shot("17-page")
 started = adb("logcat", "-d", "-b", "all")
 assert "vst007.github.io" in started, "the page was not opened"
 assert not weekly(), "said twice"
+# From the beginning, because the share screen is still open.
+sh(f"am force-stop {PKG}")
 launch()
 find("More")
 # Both lines: first the one after a system update, then the planned one, and only after 30 days.

@@ -38,7 +38,7 @@ internal fun reportBody(phone: PhoneNow, report: Report, name: String): String =
     append("<p class=\"lead\">${safe(headline(report))}</p>")
     summary(report)?.let { append("<p>${safe(it)}</p>") }
     append("<p class=\"dim\">${safe(listOfNotNull(phone.facts.skin, androidName(phone.facts)).joinToString())}. ")
-    val (before, after) = snapshotDates(report)
+    val (before, after) = snapshotDates(report.from, report.to)
     append("Before: ${safe(before)}. After: ${safe(after)}.")
     if (report.fromFile) append(" Compared with a snapshot file.")
     append("</p>\n")

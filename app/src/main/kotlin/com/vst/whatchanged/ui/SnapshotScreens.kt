@@ -26,7 +26,7 @@ fun StartScreen(onSave: () -> Unit, onOpenFile: () -> Unit) {
         Mosaic(Modifier.fillMaxWidth().height(540.dp))
         Box(
             Modifier.fillMaxWidth().height(546.dp)
-                .background(Brush.verticalGradient(0f to Ink.copy(alpha = .35f), .45f to Ink.copy(alpha = .1f), .96f to Ink)),
+                .background(Brush.verticalGradient(0f to Ink.copy(alpha = .35f), .45f to Ink.copy(alpha = .1f), .8f to Ink)),
         )
         Page(side = 24.dp, bottom = {
             Title("VST What Changed", 36, 42)

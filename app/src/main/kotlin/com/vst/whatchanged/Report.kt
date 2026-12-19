@@ -140,12 +140,12 @@ fun buildName(facts: Facts) = if (facts.samsung) facts.incremental.takeLast(3)
 else Regex("[A-Z0-9]{4}\\.\\d{6}\\.\\d{3}[A-Z0-9.]*").find(facts.build)?.value
     ?: Regex("_(\\d+(\\.\\d+){3})").find(facts.build)?.groupValues?.get(1) ?: facts.build
 
-/** Samsung's test builds have a Z where finished ones count their versions: "S948BXXU7ZZLF", but "S948BXXU7CZLC". */
+/** Samsung's test builds have a Z where finished ones count their versions: "S000BXXU7ZZLF", but "S000BXXU7CZLC". */
 fun oneUiBeta(facts: Facts) = facts.samsung && Regex("[A-Z]{2}[US][0-9A-Z]Z[A-Z][A-L][0-9A-Z]$").containsMatchIn(facts.incremental)
 
 /** The days of both snapshots, with the time when it was the same day. */
-fun snapshotDates(report: Report): Pair<String, String> {
-    val (a, b) = report.from.createdAt to report.to.createdAt
+fun snapshotDates(from: Facts, to: Facts): Pair<String, String> {
+    val (a, b) = from.createdAt to to.createdAt
     val days = niceDate(a, short = true) to niceDate(b, short = true)
     if (days.first != days.second) return days
     fun time(text: String) = runCatching { OffsetDateTime.parse(text).format(DateTimeFormatter.ofPattern(" HH:mm", Locale.US)) }.getOrDefault("")

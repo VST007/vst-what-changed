@@ -52,16 +52,16 @@ class SummaryTest {
 
     /** The One UI and Android numbers stay the same from beta to beta. Only the build name tells. */
     @Test fun oneUiBetas() {
-        val (two, three) = listOf("S948BXXU7ZZLC", "S948BXXU7ZZLF").map { facts(it, skin = "One UI 9.5") }
-        val finished = facts("S948BXXU7CZLG", skin = "One UI 9.5")
-        assertEquals(listOf(true, false, false), listOf(two, finished, facts("S948BXXU7ZZLC", model = "Google X")).map(::oneUiBeta))
+        val (two, three) = listOf("S000BXXU7ZZLC", "S000BXXU7ZZLF").map { facts(it, skin = "One UI 9.5") }
+        val finished = facts("S000BXXU7CZLG", skin = "One UI 9.5")
+        assertEquals(listOf(true, false, false), listOf(two, finished, facts("S000BXXU7ZZLC", model = "Google X")).map(::oneUiBeta))
         val rebuilt = Array(401) { app("r$it", minor = true) }
         assertEquals("Looks like another step of the One UI beta: 1 system app updated, small changes inside 401 other apps, no new features spotted.", words(two, three, build, app("a"), *rebuilt))
         assertEquals("One UI beta update, 1 system app", headline(Report(two, three, Comparison(emptyList(), listOf(app("a"))), false)))
         assertTrue(words(finished, two, build)!!.startsWith("Looks like a move to the One UI beta"))
         assertTrue(words(three, finished, build)!!.startsWith("Looks like the step from the beta to the finished One UI"))
         // The version number counts more than the kind of build.
-        assertTrue(words(old, facts("S948BXXU7ZZLC", skin = "One UI 9.5"), build)!!.startsWith("Looks like a bigger update: a new One UI version"))
+        assertTrue(words(old, facts("S000BXXU7ZZLC", skin = "One UI 9.5"), build)!!.startsWith("Looks like a bigger update: a new One UI version"))
     }
 
     @Test fun androidBetas() {
