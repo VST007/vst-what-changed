@@ -13,10 +13,23 @@ removed and updated system apps, the security patch, kernel, GPU driver and mode
 inside your own ones, and nothing leaves your phone unless you share it: [what the app reads, and why](PRIVACY.md).
 
 <p align="center">
-  <img src="docs/screenshots/welcome.webp" width="31%" alt="The first screen: save a snapshot before you update">
-  <img src="docs/screenshots/result.webp" width="31%" alt="The result after an Android beta update on a Pixel 10 Pro: 34 of 379 system apps changed">
-  <img src="docs/screenshots/share.webp" width="31%" alt="The Share screen with the picture of the result">
+  <img src="docs/screenshots/result.webp" width="24%" alt="The result after an Android beta update on a Pixel 10 Pro: 34 of 379 system apps changed">
+  <img src="docs/screenshots/changes.webp" width="24%" alt="One group opened: the apps that changed, with the old and the new version">
+  <img src="docs/screenshots/app.webp" width="24%" alt="The page about one app: what it does, what changed in it, its version, size and permissions">
+  <img src="docs/screenshots/search.webp" width="24%" alt="Search: clues and system apps that fit the word ims">
 </p>
+
+## New in 1.0-beta2
+
+- **Search** for apps, versions, changes and clues
+- **A page for every system app:** what it does, its size and permissions, and what the last update changed
+- **Update history:** the result of every update stays
+- **One sentence** on top of each result that says what kind of update it was
+- **HTML report without an update:** show a new phone with all its system apps
+- **Check for updates** in the menu, still without internet access in the app
+
+All changes: [release notes](https://github.com/VST007/vst-what-changed/releases). **Coming from beta 1?** Download beta 2 and install it over the old app.
+Don't uninstall it first: your snapshots and your last result stay.
 
 ## Install
 
