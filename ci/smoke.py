@@ -610,6 +610,7 @@ find("More")
 # Both lines: first the one after a system update, then the planned one, and only after 30 days.
 scroll_to("A new system is a good moment to check for a newer version of this app.")
 shot("17-line-after-update")
+swipe()  # the cross can still be below the edge
 tap("Dismiss")
 time.sleep(2)
 assert not [n for n in nodes() if "good moment" in n[0] or "was planned" in n[0]], "a line too much"
@@ -619,6 +620,7 @@ time.sleep(2)
 launch()
 scroll_to("A new version was planned for about now. Take a look.")
 shot("17-line-planned")
+swipe()  # the cross can still be below the edge
 tap("Dismiss")
 time.sleep(2)
 assert not [n for n in nodes() if "was planned" in n[0]], "the line stayed"

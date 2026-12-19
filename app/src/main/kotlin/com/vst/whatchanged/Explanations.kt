@@ -40,7 +40,7 @@ fun explain(pkg: String): String? = explanations[pkg] ?: if (about(pkg) == null)
 private const val LONG = """
 android|Holds the base that every app uses: common texts, icons, windows and settings. A system update almost always changes it, also when nothing looks different.
 com.android.systemui|Draws what is always around your apps: the status bar, notifications, Quick Settings, the lock screen and the volume and power menus. New looks and gestures after an update are often in here.
-com.android.settings|The Settings app itself. New menus and switches appear here first, so new texts in it are good clues to new features.
+com.android.settings|New menus and switches appear here first, so new texts in it are good clues to new features.
 com.google.android.settings.intelligence com.android.settings.intelligence|Finds things when you search in Settings, and shows suggestions at the top of it.
 com.sec.android.app.launcher com.google.android.apps.nexuslauncher com.oppo.launcher com.android.launcher com.android.launcher3 com.miui.home com.hihonor.android.launcher com.bbk.launcher2|Shows your icons, folders, widgets and the list of all apps. On most phones it also shows the recent apps, so it has a part in how opening and closing apps looks.
 com.sec.android.app.camera com.google.android.GoogleCamera com.oplus.camera com.oppo.camera com.android.camera com.android.camera2 com.hihonor.camera|The app you see when you take photos and videos. A part of the processing that gives photos their look is in other parts of the system, so the look can change without a new version here.
