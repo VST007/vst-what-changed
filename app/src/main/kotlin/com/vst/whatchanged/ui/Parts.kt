@@ -119,12 +119,16 @@ fun Page(side: Dp = 20.dp, bottom: @Composable ColumnScope.() -> Unit = {}, top:
 @Composable
 private fun ShareIcon(onClick: () -> Unit) = IconButton(onClick, Modifier.offset(x = 14.dp).size(48.dp)) { Symbol(R.drawable.ic_share, 20.dp, Paper, label = "Share") }
 
-/** The small mark with the app's name, sharing, and the menu. */
 @Composable
-fun AppHeader(menu: List<Pair<String, () -> Unit>>, onShare: () -> Unit) {
+private fun SearchIcon(onClick: () -> Unit) = IconButton(onClick, Modifier.offset(x = 14.dp).size(48.dp)) { Symbol(R.drawable.ic_search, 20.dp, Paper, label = "Search") }
+
+/** The small mark with the app's name, search, sharing, and the menu. */
+@Composable
+fun AppHeader(menu: List<Pair<String, () -> Unit>>, onSearch: () -> Unit, onShare: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(painterResource(R.drawable.ic_logo), null, Modifier.size(20.dp))
         Text("What Changed", Modifier.weight(1f).padding(start = 10.dp), style = text(14, 20, Muted), maxLines = 1)
+        SearchIcon(onSearch)
         ShareIcon(onShare)
         Box(Modifier.offset(x = 14.dp)) {
             var open by remember { mutableStateOf(false) }
@@ -140,7 +144,8 @@ fun AppHeader(menu: List<Pair<String, () -> Unit>>, onShare: () -> Unit) {
 
 @Composable
 fun BackHeader(label: String, onBack: () -> Unit, onShare: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Names of apps can need a second line.
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onBack, Modifier.offset(x = (-14).dp).size(48.dp)) { Symbol(R.drawable.ic_back, 22.dp, Paper, label = "Back") }
         Title(label, 22, 28, Modifier.weight(1f).offset(x = (-10).dp))
         if (onShare != null) ShareIcon(onShare)

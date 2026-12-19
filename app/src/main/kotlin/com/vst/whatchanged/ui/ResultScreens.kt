@@ -115,7 +115,7 @@ private fun items(report: Report, group: Group): List<Item> = buildList {
 }
 
 @Composable
-fun SurprisesScreen(report: Report, start: Group, opened: Change?, onBack: () -> Unit) {
+fun SurprisesScreen(report: Report, start: Group, opened: Change?, older: Boolean, onBack: () -> Unit) {
     var group by remember(report) { mutableStateOf(start) }
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     Box(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding()), contentAlignment = Alignment.TopCenter) {
@@ -148,7 +148,7 @@ fun SurprisesScreen(report: Report, start: Group, opened: Change?, onBack: () ->
                             }
                             is Item.Row -> {
                                 val change = item.change
-                                Foldable(change.title, secondLine(change), open === change, { open = if (open === change) null else change }) { Details(change) }
+                                Foldable(change.title, secondLine(change), open === change, { open = if (open === change) null else change }) { Details(change, settings = !older) }
                             }
                         }
                     }
@@ -215,7 +215,7 @@ private fun arrow(before: String, after: String) = buildAnnotatedString {
 }
 
 @Composable
-internal fun Details(change: Change) {
+internal fun Details(change: Change, settings: Boolean = true, onMore: (() -> Unit)? = null) {
     val context = LocalContext.current
     if (change.group == Group.CLUES) return Clues(change)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -245,7 +245,9 @@ internal fun Details(change: Change) {
                 }
             }
         }
-        if (change.group == Group.UNINVITED && change.pkg != null) QuietButton("Open its settings") { openAppSettings(context, change.pkg) }
+        if (onMore != null) QuietButton("More about this app", onClick = onMore)
+        // For an older update this would show the app as it is today.
+        if (settings && change.group == Group.UNINVITED && change.pkg != null) QuietButton("Open its settings") { openAppSettings(context, change.pkg) }
     }
 }
 

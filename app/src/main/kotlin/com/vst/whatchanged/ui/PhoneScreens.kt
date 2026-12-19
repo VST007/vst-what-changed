@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,11 +53,11 @@ import com.vst.whatchanged.FROM_UPDATE
 import com.vst.whatchanged.Group
 import com.vst.whatchanged.KeyRow
 import com.vst.whatchanged.MAYBE_STORE
+import com.vst.whatchanged.PhoneApp
 import com.vst.whatchanged.PhoneNow
 import com.vst.whatchanged.R
 import com.vst.whatchanged.Report
 import com.vst.whatchanged.Section
-import com.vst.whatchanged.about
 import com.vst.whatchanged.aboutDetail
 import com.vst.whatchanged.androidName
 import com.vst.whatchanged.breakable
@@ -80,12 +81,13 @@ import com.vst.whatchanged.squaresLine
 import com.vst.whatchanged.summary
 import com.vst.whatchanged.surprises
 import com.vst.whatchanged.topLine
+import com.vst.whatchanged.whatIs
 
 /** Your phone now. With a [report] it is the same page after an update: what changed is amber, and the surprises come first. */
 @Composable
 fun PhoneScreen(
     phone: PhoneNow, report: Report?, onBack: (() -> Unit)?, menu: List<Pair<String, () -> Unit>>,
-    onSection: (Section, Change?) -> Unit, onSurprise: (Group, Change?) -> Unit, onShare: () -> Unit, news: String?, onNews: (Boolean) -> Unit,
+    onSection: (Section, Change?) -> Unit, onSurprise: (Group, Change?) -> Unit, onSearch: () -> Unit, onShare: () -> Unit, news: String?, onNews: (Boolean) -> Unit,
 ) = Page(bottom = {
     if (news != null) NewsLine(news, onNews)
     if (report == null) ReadyCard() else {
@@ -94,9 +96,10 @@ fun PhoneScreen(
     }
 }) {
     when {
-        onBack == null -> AppHeader(menu, onShare)
+        onBack == null -> AppHeader(menu, onSearch, onShare)
         report == null -> BackHeader("Your phone now", onBack, onShare)
-        else -> BackHeader("Compared with a file", onBack, onShare)
+        report.fromFile -> BackHeader("Compared with a file", onBack, onShare)
+        else -> BackHeader("Latest update", onBack, onShare)
     }
     Title(phoneName(), 28, 36, Modifier.padding(top = 8.dp))
     if (report == null) {
@@ -134,7 +137,7 @@ private fun NewsLine(line: String, onDone: (Boolean) -> Unit) = Row(
 
 /** "ZK4 → ZL1". Long names go below each other. */
 @Composable
-private fun Builds(report: Report) {
+internal fun Builds(report: Report) {
     val (from, to) = buildNames(report.from, report.to)
     val spoken = Modifier.padding(top = 2.dp).semantics(mergeDescendants = true) { contentDescription = "$from to $to" }
     if (from.length + to.length <= 24) {
@@ -155,7 +158,7 @@ private fun Builds(report: Report) {
 }
 
 @Composable
-private fun Surprises(report: Report, onSection: (Section, Change?) -> Unit, onSurprise: (Group, Change?) -> Unit) {
+internal fun Surprises(report: Report, onSection: (Section, Change?) -> Unit, onSurprise: (Group, Change?) -> Unit) {
     val shown = report.surprises()
     for (change in shown) {
         val (title, line) = topLine(change)
@@ -184,8 +187,8 @@ private fun Surprises(report: Report, onSection: (Section, Change?) -> Unit, onS
 }
 
 @Composable
-private fun SectionPreview(section: Section, phone: PhoneNow, report: Report?, onClick: () -> Unit) = Column(
-    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
+internal fun SectionPreview(section: Section, phone: PhoneNow, report: Report?, enabled: Boolean = true, onClick: () -> Unit) = Column(
+    Modifier.fillMaxWidth().clickable(enabled, role = Role.Button, onClick = onClick),
 ) {
     val (side, hot) = sideLine(section, phone, report)
     val rows = remember(phone, report) { keyRows(section, phone, report) }
@@ -193,7 +196,7 @@ private fun SectionPreview(section: Section, phone: PhoneNow, report: Report?, o
     Row(Modifier.fillMaxWidth().padding(top = 2.dp).heightIn(min = 44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(section.title, Modifier.weight(1f).semantics { heading() }, style = text(16, 22, weight = FontWeight.SemiBold))
         Text(side, style = text(13, 18, if (hot) Amber else Muted))
-        Symbol(R.drawable.ic_next, 16.dp, Muted)
+        if (enabled) Symbol(R.drawable.ic_next, 16.dp, Muted)
     }
     for (row in rows) KeyLine(row)
     Box(Modifier.padding(bottom = 10.dp))
@@ -268,7 +271,8 @@ private sealed interface Entry {
     class Heading(val title: String, val text: String? = null, val side: String? = null) : Entry
     class Row(val change: Change) : Entry
     class Small(val changes: List<Change>) : Entry
-    class Plain(val title: String, val what: String?, val value: String) : Entry
+    /** With an [app] it opens its page. */
+    class Plain(val title: String, val what: String?, val value: String, val app: PhoneApp? = null) : Entry
     class More(val count: Int) : Entry
     class Note(val text: String) : Entry
 }
@@ -303,7 +307,7 @@ private fun lines(section: Section, phone: PhoneNow, report: Report?, all: Boole
     }
     val apps = sorted(phone.apps.filter { sectionOf(it.pkg) == section && it.pkg !in done })
         // For an app we have no words for, its full name says more than "System component".
-        .map { Entry.Plain(it.label, about(it.pkg) ?: it.pkg.takeIf { pkg -> pkg != it.label }, it.version) }
+        .map { Entry.Plain(it.label, whatIs(it.pkg) ?: it.pkg.takeIf { pkg -> pkg != it.label }, it.version, it) }
     val rest = details + apps
     if (report != null && rest.isNotEmpty()) add(Entry.Heading("Not changed", side = VERSION.takeIf { section != Section.HOOD }))
     val cut = !all && section != Section.HOOD && rest.size > FIRST + 1
@@ -313,19 +317,20 @@ private fun lines(section: Section, phone: PhoneNow, report: Report?, all: Boole
 }
 
 @Composable
-fun SectionScreen(section: Section, phone: PhoneNow, report: Report?, opened: Change?, onBack: () -> Unit) {
+fun SectionScreen(section: Section, phone: PhoneNow, report: Report?, opened: Change?, show: String?, older: Boolean, onApp: (PhoneApp) -> Unit, onBack: () -> Unit) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
-    var all by remember { mutableStateOf(false) }
+    var all by rememberSaveable { mutableStateOf(false) }
     val list = remember(all, phone) { lines(section, phone, report, all) }
     var open by remember { mutableStateOf(opened) }
-    val start = if (opened == null) 0 else (list.indexOfFirst { it is Entry.Row && it.change === opened } - 1).coerceAtLeast(0)
+    val start = if (opened == null && show == null) 0
+    else (list.indexOfFirst { (it is Entry.Row && it.change === opened) || (show != null && it is Entry.Plain && it.app == null && it.title == show) } - 1).coerceAtLeast(0)
     Box(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding()), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 8.dp)) {
                 BackHeader(section.title, onBack)
                 val apps = phone.apps.count { sectionOf(it.pkg) == section }
                 val words = listOfNotNull(
-                    if (section == Section.HOOD) null else if (apps == 1) "1 system app" else "$apps system apps",
+                    if (section == Section.HOOD || older) null else if (apps == 1) "1 system app" else "$apps system apps",
                     report?.let { sideLine(section, phone, it).first.replaceFirstChar(Char::lowercase) },
                 ).joinToString()
                 if (words.isNotEmpty()) Row(Modifier.padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -348,7 +353,11 @@ fun SectionScreen(section: Section, phone: PhoneNow, report: Report?, opened: Ch
                         }
                         is Entry.Row -> {
                             val change = line.change
-                            Foldable(change.title, secondLine(change), open === change, { open = if (open === change) null else change }) { Details(change) }
+                            Foldable(change.title, secondLine(change), open === change, { open = if (open === change) null else change }) {
+                                // An app that is gone has no page, and an older update says nothing about the app of today.
+                                val app = if (older || change.group != Group.APPS) null else phone.apps.firstOrNull { it.pkg == change.pkg }
+                                Details(change, settings = !older, onMore = app?.let { { onApp(it) } })
+                            }
                         }
                         is Entry.Small -> {
                             var shown by remember { mutableStateOf(false) }
@@ -357,7 +366,7 @@ fun SectionScreen(section: Section, phone: PhoneNow, report: Report?, opened: Ch
                                 Panel { Text(smallNames(line.changes), style = text(14, 22, Muted)) }
                             }
                         }
-                        is Entry.Plain -> PlainRow(line)
+                        is Entry.Plain -> PlainRow(line, line.app?.let { { onApp(it) } })
                         is Entry.More -> Column {
                             HorizontalDivider(color = LineSoft)
                             TextButton({ all = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) {
@@ -376,7 +385,9 @@ fun SectionScreen(section: Section, phone: PhoneNow, report: Report?, opened: Ch
 }
 
 @Composable
-private fun PlainRow(line: Entry.Plain) = Column(Modifier.semantics(mergeDescendants = true) {}) {
+private fun PlainRow(line: Entry.Plain, onClick: (() -> Unit)?) = Column(
+    if (onClick == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clickable(role = Role.Button, onClick = onClick),
+) {
     HorizontalDivider(color = LineSoft)
     // A long driver or build name gets the whole width below its title, and is never cut off.
     if (line.value.length > 24) return@Column Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

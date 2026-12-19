@@ -3,6 +3,7 @@ package com.vst.whatchanged
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -39,6 +40,23 @@ fun openSoftwareUpdate(context: Context) = context.openFirst(
 
 fun openAppSettings(context: Context, pkg: String) =
     context.openFirst(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)), Intent(Settings.ACTION_SETTINGS))
+
+/** Can a person open this app? [words] say why not. */
+class Opening(val words: String, private val intent: Intent?) {
+    val possible get() = intent != null
+
+    fun open(context: Context) {
+        if (intent != null) context.openFirst(intent)
+    }
+}
+
+/** Asks the phone itself, because an app can be switched off at any time. Null when the app is gone. */
+fun opening(context: Context, pkg: String): Opening? {
+    val info = runCatching { context.packageManager.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0)) }.getOrNull() ?: return null
+    if (!info.enabled) return Opening("No, it is switched off", null)
+    val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+    return Opening(if (intent != null) "Yes" else "No, it has no icon", intent)
+}
 
 fun openNotificationSettings(context: Context) =
     context.openFirst(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))

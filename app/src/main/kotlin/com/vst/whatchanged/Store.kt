@@ -39,6 +39,9 @@ class Store(private val context: Context) {
         Unit
     }
 
+    /** The results of this phone's own updates, newest first. */
+    fun history(): List<Kept> = history.all()
+
     /** The system was updated and nobody has looked at it yet. */
     fun updateWaiting() = before() != null && (!current.exists() || result() == null)
 

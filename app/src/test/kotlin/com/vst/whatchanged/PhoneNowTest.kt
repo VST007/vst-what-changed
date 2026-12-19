@@ -113,6 +113,72 @@ class PhoneNowTest {
         assertEquals("Clue, not confirmed: “Use previous screen lock”", topLine(clue).second)
     }
 
+    @Test fun versionsThatSayNothingAreLeftOut() {
+        val odd = snap(
+            listOf(app("com.android.wifi.resources", "R-initial") { put("versionCode", 1) }, app("com.android.bluetooth", "17.0.2"), app("com.android.settings", "DEV") { put("versionCode", 380300320) }),
+            "model" to "OPPO X", "modem" to "M1",
+        )
+        assertEquals(listOf("Modem: M1", "Bluetooth: 17.0.2"), keyRows(Section.NETWORK, PhoneNow.ofSnapshot(odd), null).map { it.text() })
+        assertEquals(listOf("Settings: DEV (380300320)"), keyRows(Section.HOME, PhoneNow.ofSnapshot(odd), null).map { it.text() })
+    }
+
+    @Test fun oneApp() {
+        val camera = app("com.oplus.camera") {
+            put("size", 214_300_000L)
+            put("permissionsAsked", JSONArray(listOf("android.permission.CAMERA", "android.permission.ACCESS_FINE_LOCATION", "android.permission.INTERNET", "com.oplus.X")))
+            put("permissionsOn", JSONArray(listOf("android.permission.CAMERA")))
+        }
+        val app = PhoneNow.from(PhoneNow.ofSnapshot(snap(listOf(camera))).toJson())!!.apps.single()
+        assertEquals("214 MB", sizeWords(app.size))
+        assertEquals(listOf(listOf("Camera"), listOf("Location"), 2), listOf(app.permissions.on, app.permissions.off, app.permissions.technical))
+        assertEquals(listOf(null, "1 kB", "0.4 MB", "1.2 MB", "1.00 GB"), listOf(0L, 10L, 400_000L, 1_230_000L, 1_000_000_000L).map(::sizeWords))
+        val facts = Facts.ofSnapshot(before)
+        assertEquals(listOf("17, same as Android", "17.1"), listOf("17", "17.1").map { versionWords(it, facts) })
+    }
+
+    @Test fun permissionsInTheWordsOfAndroid() {
+        fun of(asked: String, on: String = "") = permissions(asked.split(' ').map { "android.permission.$it" }, on.split(' ').filter { it.isNotEmpty() }.map { "android.permission.$it" })
+            .let { "${it.on} ${it.off} ${it.technical}" }
+        assertEquals("[Location] [Microphone] 0", of("ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION RECORD_AUDIO", "ACCESS_COARSE_LOCATION"))
+        // The old permission for files does nothing for apps that ask for photos.
+        assertEquals("[Photos and videos] [] 0", of("READ_EXTERNAL_STORAGE READ_MEDIA_IMAGES", "READ_MEDIA_IMAGES"))
+        assertEquals("[] [Files and media] 1", of("READ_EXTERNAL_STORAGE INTERNET"))
+        assertEquals("[] [] 0", permissions(emptyList(), emptyList()).let { "${it.on} ${it.off} ${it.technical}" })
+    }
+
+    @Test fun explanations() {
+        for (pkg in EXPLAINED) {
+            assertFalse("$pkg has no short text", about(pkg).isNullOrEmpty())
+            val text = explain(pkg)!!
+            assertTrue("$pkg: ${text.length}", text.length in 40..330 && text.endsWith(".") && '|' !in text)
+        }
+        assertTrue(EXPLAINED.size > 100)
+        val kinds = mapOf(
+            "com.android.theme.font.notoserifsource" to "A font", "com.monotype.android.font.foundation" to "A font", "com.android.theme.icon.pebble" to "An icon style",
+            "com.samsung.SMT.lang_de_de_l03" to "A spoken voice", "com.example.auto_generated_rro_product__" to "Settings or colors for another part of the system",
+            "com.android.cts.ctsshim" to "For tests", "com.example.camera.test" to "For tests", "com.example.stub" to "A small stand-in for another app",
+            "com.android.providers.example" to "Keeps data for other apps", "com.example.resources" to "Texts and settings for another part of the system",
+        )
+        for ((pkg, line) in kinds) assertEquals(pkg, line, whatIs(pkg))
+        // Nothing is guessed from a word that is only a part of another one.
+        for (pkg in listOf("com.example.camera", "com.example.latest", "com.example.contest.app", "com.example.fontana")) assertNull(pkg, whatIs(pkg))
+        assertEquals("Samsung's camera app", whatIs("com.sec.android.app.camera"))
+        // A text written for one app is never mixed with the one for its kind.
+        assertNull(explain("com.android.providers.calendar"))
+    }
+
+    @Test fun anOlderUpdateShowsNothingFromToday() {
+        val report = Report.from(JSONObject(report().toJson().toString()))
+        val then = phoneThen(report)
+        assertEquals(setOf("com.android.launcher", "com.oplus.camera", "odd.two"), then.apps.map { it.pkg }.toSet())
+        assertEquals(listOf("Home screen: 17.2.41 > 17.3.2 *"), keyRows(Section.HOME, then, report).map { it.text() })
+        assertEquals(listOf("Modem: M.V12.P31 > M.V12.P36 *"), keyRows(Section.NETWORK, then, report).map { it.text() })
+        // The GPU driver stayed the same, and nothing here says what it was.
+        assertEquals(listOf("ColorOS: 17 > 17.1 *", "Security patch: 1 Dec 2026 > 1 Jan 2027 *", "Kernel: 6.18.21, rebuilt *"), keyRows(Section.HOOD, then, report).map { it.text() })
+        assertEquals("2 of 6 system apps changed.", thenLine(report))
+        for (section in Section.entries) assertEquals(sideLine(section, PhoneNow.ofSnapshot(after), report), sideLine(section, then, report))
+    }
+
     @Test fun shortDrivers() {
         assertEquals("V@0842.6", shortDriver("OpenGL ES 3.2 V@0842.6 (GIT@abc, Ia1, 17) (Date:01/02/26)"))
         assertEquals("24.2@6603887", shortDriver("OpenGL ES 3.2 build 24.2@6603887"))

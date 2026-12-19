@@ -21,8 +21,8 @@ class SharePicture(private val context: Context) {
     private fun paint(font: Typeface, size: Float, color: Int, weight: Int) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         typeface = font
         fontVariationSettings = "'wght' $weight"
-        // In Space Grotesk this would also change how a 1 looks.
-        if (font === inter) fontFeatureSettings = "tnum"
+        // Digits of equal width. In Space Grotesk the 1 also gets a foot, so "ZL1" and "17.0.2" are easier to read.
+        fontFeatureSettings = "tnum"
         textSize = size
         this.color = color
     }
@@ -117,8 +117,7 @@ class SharePicture(private val context: Context) {
         val height = namesHeight + 12 + 48 + 40 + 44 + grid.height + 20 + 40
         var y = BODY + (BODY_HEIGHT - height) / 2
         if (stacked) {
-            // With digits of equal width the 1 in a long name like "261120" is easier to read.
-            val paint = grotesk(72f, MUTED, 600).apply { fontFeatureSettings = "tnum"; fit(if (from.length > to.length) from else to, COLUMN - 76, 34f) }
+            val paint = grotesk(72f, MUTED, 600).apply { fit(if (from.length > to.length) from else to, COLUMN - 76, 34f) }
             line(from, LEFT, y, 70f, paint, COLUMN)
             arrow(LEFT - 4, y + 78 + 35, 56f, 2f)
             line(to, LEFT + 70, y + 78, 70f, TextPaint(paint).apply { color = PAPER }, COLUMN - 70)

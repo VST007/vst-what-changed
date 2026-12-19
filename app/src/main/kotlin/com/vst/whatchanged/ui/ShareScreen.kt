@@ -50,14 +50,13 @@ fun ShareScreen(model: MainViewModel, phone: PhoneNow, report: Report?, onBack: 
             Image(image, "The picture that will be shared", Modifier.fillMaxSize(), filterQuality = FilterQuality.Medium)
         }
     }
-    Text(if (report == null) "Your phone as it is now. Your own apps are never in the picture." else "Your own apps are never in the picture or the report.", Modifier.padding(top = 14.dp, bottom = 20.dp), style = text(15, 22, Muted))
+    Text(if (report == null) "Your phone as it is now. Your own apps are never in the picture or the report." else "Your own apps are never in the picture or the report.", Modifier.padding(top = 14.dp, bottom = 20.dp), style = text(15, 22, Muted))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         MainButton("Share picture", R.drawable.ic_share) { picture?.let { model.sharePicture(it, name) } }
         QuietButton("Save to Gallery", R.drawable.ic_save) { picture?.let { model.savePicture(it, name) } }
     }
-    if (report == null) return@Page
     Text("For the curious", Modifier.padding(top = 32.dp, bottom = 8.dp).semantics { heading() }, style = text(14, 20, weight = FontWeight.SemiBold))
-    FileRow(R.drawable.ic_code, "HTML report", "Every change in one file, works offline") { model.shareReport(phone, report) }
+    FileRow(R.drawable.ic_code, "HTML report", if (report == null) "All system apps in one file, works offline" else "Every change in one file, works offline") { model.shareReport(phone, report) }
 }
 
 @Composable

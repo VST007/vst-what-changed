@@ -34,17 +34,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.vst.whatchanged.BuildConfig
 import com.vst.whatchanged.Facts
+import com.vst.whatchanged.Found
 import com.vst.whatchanged.MainViewModel
 import com.vst.whatchanged.Message
 import com.vst.whatchanged.PhoneNow
 import com.vst.whatchanged.Place
 import com.vst.whatchanged.Report
+import com.vst.whatchanged.Section
 import com.vst.whatchanged.breakable
 import com.vst.whatchanged.buildName
 import com.vst.whatchanged.buildNames
 import com.vst.whatchanged.canNotify
 import com.vst.whatchanged.openUpdatePage
 import com.vst.whatchanged.phoneName
+import com.vst.whatchanged.phoneThen
+import com.vst.whatchanged.sectionOf
 import com.vst.whatchanged.snapshotDates
 import com.vst.whatchanged.snapshotName
 
@@ -77,7 +81,9 @@ fun AppRoot(model: MainViewModel) {
     val busy = model.busy
     BackHandler(model.places.isNotEmpty() && busy == null, back)
 
-    val menu: List<Pair<String, () -> Unit>> = listOf("Save as file" to saveFile, "Scan again" to model::scan, "Open a snapshot file" to openFile, "Check for updates" to { updates = true })
+    val menu: List<Pair<String, () -> Unit>> = listOf(
+        "Update history" to { model.places += Place.History; Unit },
+        "Save as file" to saveFile, "Scan again" to model::scan, "Open a snapshot file" to openFile, "Check for updates" to { updates = true })
 
     @Composable
     fun Phone(phone: PhoneNow, report: Report?, onBack: (() -> Unit)?) = PhoneScreen(
@@ -86,7 +92,7 @@ fun AppRoot(model: MainViewModel) {
         menu = if (report == null) menu else listOf("Your phone now" to { model.places += Place.Now; Unit }) + menu,
         onSection = { section, change -> model.places += Place.Part(section, report, change) },
         onSurprise = { group, change -> if (report != null) model.places += Place.Surprises(report, group, change) },
-        onShare = { model.places += Place.Share(report) },
+        onSearch = { model.places += Place.Search(report) }, onShare = { model.places += Place.Share(report) },
         // Only on the first page, never on top of an opened file or an older look at the phone.
         news = model.news.takeIf { onBack == null }, onNews = { open -> model.newsDone(); if (open) openUpdatePage(context) },
     )
@@ -102,9 +108,22 @@ fun AppRoot(model: MainViewModel) {
             // Back shows a page where it was left, also when it was scrolled.
             else -> pages.SaveableStateProvider(if (place == null) 0 else System.identityHashCode(place)) {
                 when (place) {
-                    is Place.Surprises -> SurprisesScreen(place.report, place.group, place.open, back)
+                    is Place.Surprises -> SurprisesScreen(place.report, place.group, place.open, place.older, back)
                     is Place.Share -> ShareScreen(model, phone, place.report, back)
-                    is Place.Part -> SectionScreen(place.section, phone, place.report, place.open, back)
+                    is Place.Part -> {
+                        val shown = remember(phone, place) { if (place.older && place.report != null) phoneThen(place.report) else phone }
+                        SectionScreen(place.section, shown, place.report, place.open, place.show, place.older, { model.places += Place.App(it, place.report) }, back)
+                    }
+                    is Place.Search -> SearchScreen(phone, place.report, { found -> placeOf(found, phone, place.report)?.let { model.places += it } }, back)
+                    is Place.App -> AppScreen(place.app, phone, place.report, { clue -> if (place.report != null) model.places += Place.Surprises(place.report, clue.group, clue) }, back)
+                    Place.History -> HistoryScreen(model, { model.result?.let { model.places += Place.Result(it) } }, { model.places += Place.Older(it) }, back)
+                    is Place.Older -> {
+                        val report = place.kept.report
+                        OlderScreen(
+                            place.kept, { section, change -> model.places += Place.Part(section, report, change, older = true) },
+                            { group, change -> model.places += Place.Surprises(report, group, change, older = true) }, back,
+                        )
+                    }
                     is Place.Result -> Phone(phone, place.report, back)
                     Place.Now -> Phone(phone, null, back)
                     null -> Phone(phone, model.result, null)
@@ -146,6 +165,14 @@ fun AppRoot(model: MainViewModel) {
         QuietButton("Close", modifier = Modifier.padding(top = 10.dp)) { updates = false }
         Text("Opens in your browser.", Modifier.fillMaxWidth().padding(top = 12.dp), style = text(13, 18, Muted), textAlign = TextAlign.Center)
     }
+}
+
+/** The page for something that was found: the same ones that the lists open. */
+private fun placeOf(found: Found, phone: PhoneNow, report: Report?): Place? = when (found) {
+    is Found.App -> phone.apps.firstOrNull { it.pkg == found.pkg }?.let { Place.App(it, report) }
+    is Found.Part -> Place.Part(if (found.title == "Modem") Section.NETWORK else Section.HOOD, report, null, show = found.title)
+    is Found.Changed -> if (report == null) null else if (found.change.group in SURPRISES) Place.Surprises(report, found.change.group, found.change)
+    else Place.Part(sectionOf(found.change), report, found.change)
 }
 
 @Composable

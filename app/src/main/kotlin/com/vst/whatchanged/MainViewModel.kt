@@ -21,11 +21,16 @@ import java.time.Duration
 sealed interface Place {
     data object Now : Place
     class Result(val report: Report) : Place
-    /** One group of the phone, with what changed in it when there is a [report]. */
-    class Part(val section: Section, val report: Report?, val open: Change?) : Place
+    /** One group of the phone, with what changed in it when there is a [report]. [show] is the name of a part to scroll to. An [older] one shows nothing from today. */
+    class Part(val section: Section, val report: Report?, val open: Change?, val show: String? = null, val older: Boolean = false) : Place
     /** The picture and the files for others. Without a [report] it is about the phone as it is now. */
     class Share(val report: Report?) : Place
-    class Surprises(val report: Report, val group: Group, val open: Change?) : Place
+    class Surprises(val report: Report, val group: Group, val open: Change?, val older: Boolean = false) : Place
+    class Search(val report: Report?) : Place
+    class App(val app: PhoneApp, val report: Report?) : Place
+    data object History : Place
+    /** An older update. Its page is made only from what was kept. */
+    class Older(val kept: Kept) : Place
 }
 
 /** A window with one thing to say. With [page] it also offers our page about new versions. */
@@ -121,7 +126,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         message = Message("Saved to your gallery, in the album “VST What Changed”.")
     }
 
-    fun shareReport(phone: PhoneNow, report: Report) = work(null) { sendReport(getApplication(), htmlReport(getApplication(), phone, report), shareName(report) + ".html") }
+    fun shareReport(phone: PhoneNow, report: Report?) =
+        work(null) { sendReport(getApplication(), htmlReport(getApplication(), phone, report), (if (report == null) shareName(phone) else shareName(report)) + ".html") }
+
+    suspend fun history(): List<Kept> = withContext(Dispatchers.IO) { store.history() }
 
     private fun load() {
         phone = store.phone()

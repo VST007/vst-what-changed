@@ -81,6 +81,20 @@ class ShareTest {
         assertTrue(summary(report)!! in html)
     }
 
+    /** For showing a new phone: everything about the system, nothing about the person, and no word about changes. */
+    @Test fun theReportWithoutAnUpdate() {
+        val bad = "<script>alert('1')</script>\"&"
+        val app = PhoneApp("com.sec.android.app.camera", "Camera", "15.1", 5_000_000, Permissions(listOf("Microphone"), listOf("Location"), 3))
+        val details = listOf(Detail("Security patch", "2026-12-05"), Detail("Kernel", "6.6.1-a"), Detail("Build", "AB1A.X1ZL1"), Detail("Modem", bad))
+        val html = phoneBody(PhoneNow(facts("X1ZL1", "2026-12-05"), details, listOf(app, PhoneApp(bad, bad, bad))), "Galaxy $bad")
+        assertTrue(html, "<h1 class=\"name\">Galaxy &lt;" in html && "2 system apps. One square each." in html && "com.sec.android.app.camera" in html)
+        assertTrue(html, "<dt>Security patch</dt><dd>5 December 2026</dd>" in html && "<dt>Kernel</dt><dd>6.6.1</dd>" in html && "<dt>Build</dt><dd>X1ZL1</dd>" in html)
+        assertTrue("saved on 16 December 2026" in html && "4 parts" in html)
+        assertFalse(html, "<script" in html || "alert('" in html)
+        for (word in listOf("Microphone", "Location", "hanged: ", "update", "Update", "amber", "Clue", "Uninvited")) assertFalse(word, word in html)
+        assertEquals(Regex("<(section|details|table|div|dl|footer)[ >]").findAll(html).count(), Regex("</(section|details|table|div|dl|footer)>").findAll(html).count())
+    }
+
     @Test fun longNamesBreakAtTheirSeparators() {
         val sep = "\u200B"
         assertEquals("V@${sep}0842.6 (GIT@${sep}abc, Ia1)", breakable("V@0842.6 (GIT@abc, Ia1)"))

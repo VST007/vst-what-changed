@@ -4,15 +4,16 @@ import android.content.Context
 import java.util.Base64
 
 /**
- * One file with everything that changed, for a phone or a computer, without internet. Some viewers on phones don't run scripts,
+ * One file with everything that changed, or without a [report] the phone as it is now, for a phone or a computer, without internet. Some viewers on phones don't run scripts,
  * so all of it is plain HTML that folds by itself. The script only adds the search.
  */
-fun htmlReport(context: Context, phone: PhoneNow, report: Report): String {
+fun htmlReport(context: Context, phone: PhoneNow, report: Report?): String {
     val font = context.resources.openRawResource(R.font.space_grotesk).use { Base64.getEncoder().encodeToString(it.readBytes()) }
     val page = context.assets.open("report.html").use { String(it.readBytes()) }
     val name = phoneName()
     // The body last: nothing inside it is looked at again.
-    return page.replace("{{FONT}}", font).replace("{{TITLE}}", safe("$name: what changed")).replace("{{BODY}}", reportBody(phone, report, name))
+    return page.replace("{{FONT}}", font).replace("{{TITLE}}", safe(if (report == null) name else "$name: what changed"))
+        .replace("{{BODY}}", if (report == null) phoneBody(phone, name) else reportBody(phone, report, name))
 }
 
 /** App names and texts come from other apps, so none of them may become a part of the page. */
@@ -32,8 +33,7 @@ internal fun reportBody(phone: PhoneNow, report: Report, name: String): String =
     val (from, to) = buildNames(report.from, report.to)
     val long = if (from.length + to.length > 14) " long" else ""
 
-    append("<header><div class=\"mark\">$LOGO<b>VST What Changed</b></div>")
-    append("<div class=\"phone\">${safe(name)}${modelCode(report.to, name)?.let { " <span>${safe(it)}</span>" }.orEmpty()}</div></header>\n")
+    top("${safe(name)}${modelCode(report.to, name)?.let { " <span>${safe(it)}</span>" }.orEmpty()}")
     append("<h1 class=\"builds$long\"><span>${safe(from)}</span> <i>→</i> ${safe(to)}</h1>\n")
     append("<p class=\"lead\">${safe(headline(report))}</p>")
     summary(report)?.let { append("<p>${safe(it)}</p>") }
@@ -53,7 +53,7 @@ internal fun reportBody(phone: PhoneNow, report: Report, name: String): String =
         if (app.pkg in amber) append("<a href=\"#${ids[byApp[app.pkg]]}\" title=\"$title\"></a>") else append("<s title=\"$title\"></s>")
     }
     append("</div>\n<p class=\"dim\">${safe(squaresLine(phone, report))}</p>\n")
-    append("<div class=\"tools\" hidden><input type=\"search\" id=\"q\" placeholder=\"Search apps, versions and texts\" aria-label=\"Search\"><button id=\"all\">Open all</button></div>\n")
+    tools("Search apps, versions and texts")
 
     for (group in listOf(Group.SYSTEM, Group.APPS, Group.UNINVITED, Group.CLUES)) {
         if (group == Group.UNINVITED && report.fromFile) continue
@@ -80,9 +80,50 @@ internal fun reportBody(phone: PhoneNow, report: Report, name: String): String =
         append("</section>\n")
     }
 
-    append("<section><h2>The phone now</h2>\n<details class=\"row\"><summary><b>System</b><span class=\"dim\">${phone.details.size} parts</span></summary><div><table>")
+    append("<section><h2>The phone now</h2>\n")
+    parts(phone, "System")
+    apps(phone)
+    append("</section>\n<footer><p>${safe(closingLine(report))}</p><p>$MADE_BY</p></footer>\n")
+}
+
+private const val MADE_BY = "Made on the phone by VST What Changed. The person's own apps are left out."
+
+/** Only what "your phone now" shows about the system. Permissions and other choices of the person stay on the phone. */
+internal fun phoneBody(phone: PhoneNow, name: String): String = buildString {
+    top("<span>${safe(modelCode(phone.facts, name).orEmpty())}</span>")
+    append("<h1 class=\"name\">${safe(name)}</h1>\n")
+    append("<p class=\"lead\">${safe(listOfNotNull(phone.facts.skin, androidName(phone.facts)).joinToString())}</p>")
+    append("<p class=\"dim\">The phone as it is, saved on ${safe(niceDate(phone.facts.createdAt))}.</p>\n<dl>")
+    val build = if (phone.facts.samsung) phone.facts.incremental else buildName(phone.facts)
+    for (title in listOf("Security patch", "Kernel", "GPU driver", "Modem", "Build", "WebView")) {
+        val value = if (title == "Build") build else phone.details.firstOrNull { it.title == title }?.let { shortValue(title, it.value) } ?: continue
+        if (value.isNotBlank()) append("<div><dt>$title</dt><dd>${long(value)}</dd></div>")
+    }
+    append("</dl>\n<div class=\"squares\" role=\"img\" aria-label=\"${phone.apps.size} system apps\">")
+    for (app in phone.apps) append("<s title=\"${safe("${app.label} ${app.version}")}\"></s>")
+    append("</div>\n<p class=\"dim\">${phone.apps.size} system apps. One square each.</p>\n")
+    tools("Search apps and versions")
+    append("<section><h2>System apps</h2>\n")
+    apps(phone)
+    append("</section>\n<section><h2>Under the hood</h2>\n")
+    parts(phone, "All parts of the system")
+    append("</section>\n<footer><p>$MADE_BY</p></footer>\n")
+}
+
+/** The name of the app, and [right] as finished HTML. */
+private fun StringBuilder.top(right: String) =
+    append("<header><div class=\"mark\">$LOGO<b>VST What Changed</b></div><div class=\"phone\">$right</div></header>\n")
+
+private fun StringBuilder.tools(hint: String) =
+    append("<div class=\"tools\" hidden><input type=\"search\" id=\"q\" placeholder=\"$hint\" aria-label=\"Search\"><button id=\"all\">Open all</button></div>\n")
+
+private fun StringBuilder.parts(phone: PhoneNow, title: String) {
+    append("<details class=\"row\"><summary><b>$title</b><span class=\"dim\">${phone.details.size} parts</span></summary><div><table>")
     for (detail in phone.details) append("<tr><td>${safe(detail.title)}</td><td class=\"v\">${long(if (detail.title == "Security patch") niceDate(detail.value) else detail.value)}</td></tr>")
     append("</table></div></details>\n")
+}
+
+private fun StringBuilder.apps(phone: PhoneNow) {
     for (section in Section.entries) {
         val apps = sorted(phone.apps.filter { sectionOf(it.pkg) == section })
         if (apps.isEmpty()) continue
@@ -90,7 +131,6 @@ internal fun reportBody(phone: PhoneNow, report: Report, name: String): String =
         for (app in apps) append("<tr><td>${safe(app.label)}<small>${safe(app.pkg)}</small></td><td class=\"v\">${long(app.version)}</td></tr>")
         append("</table></div></details>\n")
     }
-    append("</section>\n<footer><p>${safe(closingLine(report))}</p><p>Made on the phone by VST What Changed. The person's own apps are left out.</p></footer>\n")
 }
 
 private fun StringBuilder.change(change: Change, id: String) {

@@ -221,6 +221,30 @@ assert len(files("snapshots")) == 3
 launch()
 find("Looks like")
 shot("0-updated-from-the-first-version")
+tap("More")
+tap("Update history")
+find("2 updates on this phone")
+find("1111111 to 2222222")
+assert any("on the phone now" in n[0] for n in nodes())
+shot("0-history")
+tap("1111111 to 2222222")
+find("Older update")
+find("This is how the phone was then")
+shot("0-older")
+texts = [n[0] for n in nodes()]
+assert not [t for t in texts if "One square each" in t] and "Share" not in texts
+x, y = scroll_to("Under the hood")
+sh(f"input tap {x} {y}")
+time.sleep(3)
+find("Security patch")
+shot("0-older-hood")
+assert not [n for n in nodes() if n[0] in ("Not changed", "Kernel", "GPU driver")], "something from today"
+for _ in range(2):
+    sh("input keyevent BACK")
+    time.sleep(1)
+tap(f"2222222 to {here}")
+find("Latest update")
+shot("0-latest")
 sh(f"pm clear {PKG}")
 
 adb("install", "-r", "app/build/outputs/apk/debug/app-debug.apk")
@@ -251,9 +275,69 @@ for i, section in enumerate(("Home and system", "Camera and media", "Network and
     sh("input keyevent BACK")
     time.sleep(2)
 share("now")
-assert not {"HTML report", "For the curious"} & {n[0] for n in nodes()}
+find("For the curious")
+tap("HTML report")
+time.sleep(6)
+sh("input keyevent BACK")
+time.sleep(1)
+page = [f for f in app("ls cache/share").split() if f.endswith(".html")][0]
+assert page.startswith("my-phone-"), page
+html = adb("exec-out", f"run-as {PKG} cat cache/share/{page}", binary=True).decode()
+with open("out/report-now.html", "w") as f:
+    f.write(html)
+assert PKG not in html and "{{" not in html and "hanged: " not in html and html.rstrip().endswith("</html>"), "report of the phone"
+assert "One square each." in html and "com.android.settings" in html and "Allowed" not in html
+print("report", page, len(html))
 sh("input keyevent BACK")
 find("Home and system")
+print("1b. Search, one app and an empty history")
+tap("More")
+tap("Update history")
+find("No updates yet")
+shot("3-history-empty")
+sh("input keyevent BACK")
+
+
+def search_for(words):
+    for _ in range(6):
+        swipe(up=False)
+    tap("Search")
+    find("Search field")
+    sh(f"input text {words}")
+    time.sleep(2)
+
+
+search_for("settings")
+find("System apps")
+shot("3-search")
+sh("input keyevent ENTER")  # closes the keyboard
+time.sleep(1)
+tap("The Settings app")
+find("About this app")
+shot("3-app")
+for _ in range(5):
+    swipe()
+find("Open app")
+shot("3-app-end")
+assert [n for n in nodes() if n[0] in ("Allowed", "Not allowed")], "no permissions"
+sh("input keyevent BACK")
+find("The Settings app")
+shot("3-search-again")
+tap("Clear")
+sh("input text zzzz")
+find("Nothing found.")
+shot("3-search-nothing")
+tap("Back")
+find("Home and system")
+x, y = scroll_to("Camera and media")
+sh(f"input tap {x} {y}")
+find("Version")
+x, y = [(n[2], n[3]) for n in nodes() if 500 < n[3] < 2000 and n[0]][0]
+sh(f"input tap {x} {y}")
+find("About this app")
+for _ in range(2):
+    sh("input keyevent BACK")
+    time.sleep(1)
 name = app("ls files/snapshots").split()[0]
 s = read(f"snapshots/{name}")
 assert s["formatVersion"] == 3 and len(s["apps"]) > 100
@@ -346,6 +430,23 @@ for i, section in enumerate(("Home and system", "Camera and media", "Network and
     time.sleep(1)
     if i == 3:
         shot("8-back-where-it-was")
+
+print("3b. Search after an update")
+search_for("security")
+find("Changed in the last update")
+shot("8-search")
+tap("Clear")
+sh("input text calendar")
+sh("input keyevent ENTER")
+time.sleep(2)
+x, y = [(n[2], n[3]) for n in nodes() if n[0] == "Calendar"][0]
+sh(f"input tap {x} {y}")
+find("About this app")
+assert any(n[0] == "Changed in the last update" for n in nodes())
+shot("8-app")
+sh("input keyevent BACK")
+tap("Back")
+find("More")
 
 print("4. Saving a file, and opening one")
 for _ in range(4):

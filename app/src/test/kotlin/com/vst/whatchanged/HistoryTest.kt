@@ -2,7 +2,7 @@ package com.vst.whatchanged
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -56,13 +56,15 @@ class HistoryTest {
         assertEquals(report.toJson().toString(), history.all().single().report.toJson().toString())
 
         val phone = """{"version":2,"facts":${facts("X1ZL1")},"details":[["Android","17"]],"apps":[["cam","Camera","1.1"]]}"""
-        assertNotNull(PhoneNow.from(JSONObject(phone)))
+        // Holds less than the app needs now, so it is made again from the snapshot below.
+        assertNull(PhoneNow.from(JSONObject(phone)))
 
         val snapshot = """{"format":"vst-what-changed-snapshot","formatVersion":3,"createdAt":"2026-12-18T22:05:00+02:00","createdBy":"1.0-beta1","phoneLanguage":"en",""" +
             """"probes":{"model":{"ok":true,"value":"samsung SM-X"},"incremental":{"ok":true,"value":"X1ZK4"}},"apps":[{"package":"cam","label":"Camera","versionName":"1.0","versionCode":1,"system":true,"installed":true}],""" +
             """"texts":{},"modules":[],"flags":{},"files":[],"resources":{},"features":[]}"""
         val old = JSONObject(snapshot)
         assertEquals("X1ZK4", Facts.ofSnapshot(old).incremental)
+        assertEquals(listOf("Camera 1.0"), PhoneNow.ofSnapshot(old).apps.map { "${it.label} ${it.version}" })
         assertEquals("X1ZK4", Facts.ofSnapshot(withoutPersonal(old)).incremental)
         assertTrue(Comparer(old, old).compare().changes.isEmpty())
     }

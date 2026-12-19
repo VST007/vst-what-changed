@@ -4,8 +4,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.util.Locale
+import kotlin.math.roundToLong
 
-class PhoneApp(val pkg: String, val label: String, val version: String)
+/** [size] is in bytes, and 0 when the app could not be opened. [permissions] are only for this phone's own screen, never for a shared file. */
+class PhoneApp(val pkg: String, val label: String, val version: String, val size: Long = 0, val permissions: Permissions = Permissions())
 
 /** A part of the system that is not an app. [title] is the same as in a [Change] about it. */
 class Detail(val title: String, val value: String)
@@ -14,11 +17,11 @@ class Detail(val title: String, val value: String)
 class PhoneNow(val facts: Facts, val details: List<Detail>, val apps: List<PhoneApp>) {
     fun toJson(): JSONObject = JSONObject().put("version", VERSION).put("facts", facts.toJson())
         .put("details", JSONArray().also { all -> details.forEach { all.put(JSONArray().put(it.title).put(it.value)) } })
-        .put("apps", JSONArray().also { all -> apps.forEach { all.put(JSONArray().put(it.pkg).put(it.label).put(it.version)) } })
+        .put("apps", JSONArray().also { all -> apps.forEach { all.put(it.toJson()) } })
 
     companion object {
         /** Raise it when something is added here, so the page is made again from the snapshot. */
-        private const val VERSION = 2
+        private const val VERSION = 3
 
         fun from(json: JSONObject): PhoneNow? {
             if (json.optInt("version") != VERSION) return null
@@ -26,9 +29,18 @@ class PhoneNow(val facts: Facts, val details: List<Detail>, val apps: List<Phone
             return PhoneNow(
                 Facts.from(json.getJSONObject("facts")),
                 rows("details").map { Detail(it.getString(0), it.getString(1)) },
-                rows("apps").map { PhoneApp(it.getString(0), it.getString(1), it.getString(2)) },
+                rows("apps").map(::app),
             )
         }
+
+        private fun PhoneApp.toJson() = JSONArray().put(pkg).put(label).put(version).put(size)
+            .put(JSONArray(permissions.on)).put(JSONArray(permissions.off)).put(permissions.technical)
+
+        private fun app(row: JSONArray) = PhoneApp(
+            row.getString(0), row.getString(1), row.getString(2), row.getLong(3), Permissions(row.getJSONArray(4).strings(), row.getJSONArray(5).strings(), row.getInt(6)),
+        )
+
+        private fun JSONArray?.strings() = if (this == null) emptyList() else List(length()) { getString(it) }
 
         fun ofSnapshot(snapshot: JSONObject): PhoneNow {
             val details = ArrayList<Detail>()
@@ -47,7 +59,12 @@ class PhoneNow(val facts: Facts, val details: List<Detail>, val apps: List<Phone
             add("WebView", "webView") { it.substringAfter(' ') }
             val all = snapshot.optJSONArray("apps") ?: JSONArray()
             val apps = (0 until all.length()).mapNotNull { all.optJSONObject(it) }.filter { it.optBoolean("system") && it.optBoolean("installed", true) }
-                .map { PhoneApp(it.optString("package"), it.optString("label"), namedVersion(it.optString("versionName"), it.optLong("versionCode"))) }
+                .map {
+                    PhoneApp(
+                        it.optString("package"), it.optString("label"), namedVersion(it.optString("versionName"), it.optLong("versionCode")), it.optLong("size"),
+                        permissions(it.optJSONArray("permissionsAsked").strings(), it.optJSONArray("permissionsOn").strings()),
+                    )
+                }
             return PhoneNow(Facts.ofSnapshot(snapshot), details, apps)
         }
     }
@@ -159,7 +176,9 @@ fun keyRows(section: Section, phone: PhoneNow, report: Report?): List<KeyRow> {
     val changes = report?.result?.changes.orEmpty()
     fun app(name: String, choices: List<String>): KeyRow? {
         val app = choices.firstNotNullOfOrNull { pkg -> phone.apps.firstOrNull { it.pkg == pkg } } ?: return null
-        val change = changes.firstOrNull { it.group == Group.APPS && it.pkg == app.pkg && !it.minor } ?: return KeyRow(name, null, app.version, false)
+        val change = changes.firstOrNull { it.group == Group.APPS && it.pkg == app.pkg && !it.minor }
+            // Some brands write words such as "R-initial" here, which say nothing on the first page.
+            ?: return if (app.version.any { it.isDigit() }) KeyRow(name, null, app.version, false) else null
         val after = change.after ?: app.version
         return when {
             change.before == null -> KeyRow(name, null, "$after, new", counts(change))
@@ -203,6 +222,41 @@ fun sorted(apps: List<PhoneApp>): List<PhoneApp> {
         else -> 1000
     }
     return apps.sortedWith(compareBy<PhoneApp>({ rank(it) }, { it.label == it.pkg }, { it.label.lowercase() }, { it.pkg }))
+}
+
+/** "17, same as Android", because many parts of the system only repeat that number. */
+fun versionWords(version: String, facts: Facts) = if (version == facts.android && version.any { it.isDigit() }) "$version, same as Android" else version
+
+/** "214 MB", or null when the app could not be opened. Counted like the storage in Settings, with 1000. */
+fun sizeWords(bytes: Long): String? = when {
+    bytes <= 0 -> null
+    bytes < 100_000 -> "${(bytes / 1000).coerceAtLeast(1)} kB"
+    bytes < 10_000_000 -> String.format(Locale.US, "%.1f MB", bytes / 1e6)
+    bytes < 999_500_000 -> "${(bytes / 1e6).roundToLong()} MB"
+    else -> String.format(Locale.US, "%.2f GB", bytes / 1e9)
+}
+
+/**
+ * What an older result still knows about the phone of that time: only what changed. Everything on the page of an older update
+ * comes from here, so nothing of the phone as it is now can look as if it belonged to that update.
+ */
+fun phoneThen(report: Report) = PhoneNow(
+    report.to,
+    report.result.of(Group.SYSTEM).mapNotNull { change -> change.after?.let { Detail(change.title, it) } },
+    report.result.of(Group.APPS).mapNotNull { change -> if (change.pkg == null || change.after == null) null else PhoneApp(change.pkg, change.title, change.after) },
+)
+
+/** "9 of 478 system apps changed. 1 removed." for an older update. */
+fun thenLine(report: Report): String {
+    val changed = report.changedApps().size
+    val removed = report.result.of(Group.APPS).count { counts(it) && it.after == null }
+    val all = report.to.systemApps
+    val first = when {
+        changed == 0 -> "No system app got a new version."
+        all >= changed && all > 1 -> "$changed of $all system apps changed."
+        else -> if (changed == 1) "1 system app changed." else "$changed system apps changed."
+    }
+    return first + if (removed == 0) "" else " $removed removed."
 }
 
 /** One line about a part of the system that is not an app. */
