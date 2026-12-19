@@ -41,7 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -65,7 +65,7 @@ fun SearchScreen(phone: PhoneNow, report: Report?, onFound: (Found) -> Unit, onB
     var query by rememberSaveable { mutableStateOf("") }
     var started by rememberSaveable { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    val keyboard = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {
         if (!started) focus.requestFocus()
         started = true
@@ -86,7 +86,7 @@ fun SearchScreen(phone: PhoneNow, report: Report?, onFound: (Found) -> Unit, onB
                         query, { query = it; list.requestScrollToItem(0) }, Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Search field" },
                         textStyle = text(16, 22), singleLine = true, cursorBrush = SolidColor(Amber),
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { keyboard.clearFocus() }),
+                        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                         decorationBox = { field ->
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (query.isEmpty()) Text("Apps, versions, changes", style = text(16, 22, Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
