@@ -11,6 +11,64 @@ enum class Section(val title: String) {
  */
 private const val SORTED = """
 # OTHER
+com.android.vending|
+com.google.android.gms|
+com.google.android.webview|
+android.ext.services|Helps sort notifications
+com.android.adservices.api|Ads and privacy settings
+com.android.healthconnect.controller|Shares health data between apps
+com.android.devicelockcontroller|Can lock a phone that isn't paid off
+com.android.certinstaller|Installs certificates
+com.android.keychain|Keeps certificates for apps
+com.android.htmlviewer|Opens simple web files
+com.android.externalstorage|Shows the phone's storage in the file picker
+com.android.mtp|Shares files with a computer over USB
+com.android.shell|Runs commands from a connected computer
+com.android.localtransport|For testing backups
+com.android.providers.userdictionary|Words you added to the dictionary
+com.google.android.printservice.recommendation|Finds apps for your printer
+com.google.android.gsf|Base of the Google services
+com.google.android.configupdater|Updates small system lists from Google
+com.coloros.activation|The electronic warranty card
+com.coloros.assistantscreen|The page with cards next to the home screen
+com.coloros.accessibilityassistant|Writes down what people say
+com.coloros.bootreg|The first steps on a new phone
+com.coloros.childrenspace|Kids mode
+com.coloros.colordirectservice|Breeno Touch: actions for what is on the screen
+com.heytap.speechassist|OPPO's voice assistant
+com.coloros.findmyphone|Finds a lost phone
+com.coloros.gamesettings|Settings for games
+com.oplus.games|Tools while you play
+com.coloros.operationManual|Help and feedback
+com.coloros.securepay|Protection while you pay
+com.coloros.systemclone|A second, separate space on the phone
+com.oplus.multiapp|A second copy of an app
+com.coloros.weather.service|The weather
+com.heytap.browser|OPPO's web browser
+com.heytap.cloud|Backup and sync with OPPO
+com.heytap.market|OPPO's app store
+com.heytap.quicksearchbox|Search on the whole phone
+com.oplus.account|Your OPPO account
+com.oplus.aiwriter|Writes texts with AI
+com.oplus.battery|Battery settings
+com.oplus.encryption|A locked place for private files
+com.oplus.credential|Passkeys
+com.oplus.cardigitalkey|Car keys on the phone
+com.oplus.apprecover|Brings back system apps that were removed
+com.oplus.appdetail|Checks apps before they are installed
+com.oplus.ota|Downloads and installs system updates
+com.oplus.upgradeguide|Shows what is new after an update
+com.oplus.pay|Secure payments
+com.oplus.postmanservice|Finds and fixes problems
+com.oplus.thirdkit|Looks for problems in apps
+com.oplus.powermonitor|Watches the power use
+com.oplus.safecenter|Protects the phone and your data
+com.oplus.sos|Calls for help in an emergency
+com.mediatek.mt6993.gamedriver|Graphics driver for games
+com.oplus.engineermode|Hidden test menus
+com.oplus.logtrial|Tests of the system
+com.oplus.aiwidgets|AI widgets
+com.debug.loggerui|Records what the system does, for developers
 com.google.android.modulemetadata|Holds the date of the Google Play system update
 com.android.modulemetadata|Holds the date of the Google Play system update
 com.google.mainline.telemetry|Tells Google which parts of Android are installed
@@ -126,6 +184,25 @@ com.android.safetyregulatoryinfo|Safety and legal texts
 com.android.angle|Runs games on a newer graphics system
 com.google.pixel.digitalkey.timesync|Keeps the time right for car keys
 # HOME
+com.android.avatarpicker|Profile pictures
+com.android.dreams.basic|Screen savers
+com.android.privatespace|A hidden place for private apps
+com.coloros.digitalwellbeing|Screen time and limits for the family
+com.coloros.floatassistant|A floating button for common actions
+com.coloros.scenemode|A simple mode with big icons
+com.coloros.smartsidebar|The panel at the edge of the screen
+com.heytap.pictorial|Changing lock screen pictures
+com.oplus.eyeprotect|Warmer screen colors for the eyes
+com.oplus.gesture|Gestures and motions
+com.oplus.keyboard|OPPO's keyboard
+com.oplus.keyguard.clock.base|Lock screen clocks
+com.oplus.keyguard.personality.clocks|Lock screen clocks
+com.oplus.keyguard.style.widgets|Widgets on the lock screen
+com.oplus.notificationmanager|Notification settings
+com.oplus.pscanvas|Several apps on one screen
+com.oplus.securitypermission|The permission settings
+com.oplus.systemui.plugins|Parts of the status bar and panel
+com.oplus.uxdesign|Wallpapers and style
 android|
 com.android.systemui|
 com.android.settings|
@@ -253,6 +330,13 @@ com.google.assistant.hubui|Screen savers
 com.google.android.nas|Sorts and summarizes notifications
 com.google.android.factoryota|Updates the system before first use
 # MEDIA
+com.android.oemextensions|Camera effects for other apps
+com.android.photopicker|Lets an app see only the photos you pick
+com.coloros.karaoke|Lets you hear your own voice in the earphones
+com.coloros.sharescreen|Shares your screen with others
+com.oplus.cast|Shows the screen on a TV
+com.oplus.engineercamera|Tests the camera
+com.mediatek.miravision.ui|Picture settings of the screen
 com.sec.android.app.camera|
 com.google.android.GoogleCamera|
 com.oplus.camera|Takes photos and videos
@@ -343,6 +427,42 @@ com.google.android.apps.pixel.agent|Keeps and searches your screenshots
 com.google.android.apps.pixel.creativeassistant|Makes pictures with AI
 com.google.android.apps.pixel.nowplaying|Recognizes music around you
 # NETWORK
+com.mediatek.ims|Calls over 4G, 5G and Wi-Fi
+com.mediatek.telephony|Helps with the mobile network
+vendor.mediatek.iwlanservice|Calls over Wi-Fi
+com.heytap.opluscarlink|Connects the phone with your car
+com.oplus.ocar|Connects the phone with your car
+com.heytap.mydevices|Your own devices
+com.heytap.accessory|Connects devices nearby
+com.oplus.linker|Connects your devices
+com.oplus.devicehub|Connects devices of other brands
+com.oplus.dfs|Files on your other devices
+com.oplus.ohome|Your devices at home
+com.oplus.remotecontrol|Controls a computer from the phone
+com.oplus.owork|Opens the phone from a web browser
+com.oplus.aicall|Help during calls, with AI
+com.oplus.blacklistapp|Blocks calls and messages
+com.ted.number|Shows where a number is from
+com.oplus.beidouservice|Messages over satellite
+com.oplus.bttestmode|Tests Bluetooth
+com.oplus.nfcengineertest|Tests NFC
+com.oplus.engineernetwork|Tests the network
+com.oplus.cellularqoe|Watches the quality of the mobile network
+com.oplus.tai.wifiqoe|Watches the quality of the Wi-Fi
+com.oplus.nhs|Watches the health of the network
+com.oplus.networksense|Network service of OPPO
+com.oplus.nas|Network service of OPPO
+com.oplus.nas.acc|Network service of OPPO
+com.oplus.nas.data|Network service of OPPO
+com.oplus.nas.dds|Network service of OPPO
+com.oplus.nas.network|Network service of OPPO
+com.oplus.nas.recovery|Network service of OPPO
+com.oplus.nas.voice|Network service of OPPO
+com.oplus.nrMode|5G modes
+com.oplus.trafficmonitor|Shows how much data you use
+com.oplus.wifibackuprestore|Backs up your Wi-Fi networks
+com.oplus.locationproxy|Shares your location with your mobile provider
+com.wapi.wapicertmanager|Certificates for Chinese Wi-Fi networks
 com.android.phone|
 com.android.server.telecom|Connects your calls
 com.android.providers.telephony|Keeps messages and network settings

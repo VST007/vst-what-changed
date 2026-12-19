@@ -7,7 +7,7 @@ See what a system update changed on your phone. A free, open-source Android app 
 It saves a snapshot of your phone before an update, notices the update by itself, and shows what is different: new,
 removed and updated system apps, the security patch, kernel, GPU driver and modem, and clues about features that aren't out yet.
 
-**This is a beta.** It is made for **Samsung Galaxy and Google Pixel** phones. Other brands get the basics.
+**This is a beta.** It is made for **Samsung Galaxy and Google Pixel** phones. OPPO and other brands have basic support.
 
 **Private by design.** No internet permission, no ads, no accounts, no tracking. The app sees the list of your apps, but never looks
 inside your own ones, and nothing leaves your phone unless you share it: [what the app reads, and why](PRIVACY.md).
@@ -36,8 +36,10 @@ Each release lists the APK's SHA-256, so you can check that your download is the
 - **Your phone now:** system apps and their versions, security patch, kernel, GPU driver and modem, sorted into groups.
 - **After an update:** one notification, then the result. One sentence says what kind of update it was, and the most interesting changes come first.
 - **Uninvited:** apps that came back and permissions that were switched on.
+- **Search, and a page for every system app:** what it does, its version, size and permissions, and what the last update changed in it.
+- **Update history:** every result stays on your phone, one for each update.
 - **Clues:** new texts and feature switches inside the system and its apps. Not confirmed: the feature may never launch.
-- **Share:** a picture for posts and videos, or one HTML file with every change that works offline. Your own apps are never in them.
+- **Share:** a picture for posts and videos, or one HTML file that works offline: every change, or your phone as it is now. Your own apps are never in them.
 - **Snapshot files:** save your phone as it is now or as it was before the update, for after a factory reset or for others with the
   same phone model.
 
