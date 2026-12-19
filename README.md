@@ -27,17 +27,19 @@ inside your own ones, and nothing leaves your phone unless you share it: [what t
 **Already updated?** The app can't look back. You see your phone as it is now, and the first result comes after the next update.
 If someone with the same phone model shares a "before" file, you can open that instead.
 
-The app has no internet access, so it can't tell you about new versions. Look at the releases page for those.
+**New versions:** the app has no internet access, so it can't look for them. **Check for updates** in its menu opens
+[our page](https://vst007.github.io/vst-what-changed/) in your browser, which shows if you have the newest one.
 Each release lists the APK's SHA-256, so you can check that your download is the original file.
 
 ## What it does
 
 - **Your phone now:** system apps and their versions, security patch, kernel, GPU driver and modem, sorted into groups.
-- **After an update:** one notification, then the result. The most interesting changes come first.
+- **After an update:** one notification, then the result. One sentence says what kind of update it was, and the most interesting changes come first.
 - **Uninvited:** apps that came back and permissions that were switched on.
 - **Clues:** new texts and feature switches inside the system and its apps. Not confirmed: the feature may never launch.
 - **Share:** a picture for posts and videos, or one HTML file with every change that works offline. Your own apps are never in them.
-- **Snapshot files:** keep one for after a factory reset, or let others with the same phone model compare.
+- **Snapshot files:** save your phone as it is now or as it was before the update, for after a factory reset or for others with the
+  same phone model.
 
 The HTML report, opened on a computer:
 

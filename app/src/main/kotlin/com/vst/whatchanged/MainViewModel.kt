@@ -28,6 +28,12 @@ sealed interface Place {
     class Surprises(val report: Report, val group: Group, val open: Change?) : Place
 }
 
+/** A window with one thing to say. With [page] it also offers our page about new versions. */
+class Message(val text: String, val page: Boolean = false)
+
+/** The question which snapshot to save. */
+class SaveChoice(val now: Facts, val older: Older)
+
 /** What the app is doing while the person waits. */
 class Busy(val title: String, val step: String)
 
@@ -39,7 +45,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var busy by mutableStateOf<Busy?>(null)
         private set
-    var message by mutableStateOf<String?>(null)
+    var message by mutableStateOf<Message?>(null)
+    var saveChoice by mutableStateOf<SaveChoice?>(null)
+    /** The one quiet line about new versions of the app, if it is time for it. */
+    var news by mutableStateOf<String?>(null)
+        private set
     var phone by mutableStateOf<PhoneNow?>(null)
         private set
     /** The result of this phone's own update, or else of an opened file. */
@@ -53,6 +63,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Runs every time the app comes to the front. */
     fun start() = work(null) {
+        store.keepLastResult()
         if (store.updateWaiting()) {
             if (!store.hasSnapshot()) show("Your phone was updated", "")
             runCatching { store.lookAtUpdate { show("Your phone was updated", it) } }.onFailure(::failed)
@@ -74,17 +85,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun saveTo(target: Uri) = work(null) {
-        store.saveTo(target)
-        message = "Saved. Your own apps are not in the file."
+    /** Asks which snapshot, when there are two. Otherwise [direct] goes straight on. */
+    fun askWhatToSave(direct: () -> Unit) = work(null) {
+        val older = store.olderSnapshot()
+        val now = phone?.facts
+        if (older != null && now != null) saveChoice = SaveChoice(now, older) else withContext(Dispatchers.Main) { direct() }
+    }
+
+    fun saveTo(target: Uri, older: String?) = work(null) {
+        store.saveTo(target, older)
+        message = Message("Saved. Your own apps are not in the file.")
+    }
+
+    fun newsDone() {
+        news?.let { News(getApplication()).done(it, result) }
+        news = null
     }
 
     fun open(source: Uri) = work("Opening the file") {
-        val report = store.open(source) { show("Opening the file", it) }
+        val (report, newer) = store.open(source) { show("Opening the file", it) }
         load()
         places.clear()
         // With an own result, the file's result lies on top of it. Otherwise it is the first screen.
         if (result?.fromFile == false) places += Place.Result(report)
+        if (newer) message = Message("This file says that it was made by a newer version of the app. Take a look at our page.", page = true)
     }
 
     /** What the share screen shows. Drawn again only when the screen is opened again. */
@@ -94,7 +118,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun savePicture(picture: Bitmap, name: String) = work(null) {
         savePicture(getApplication(), picture, "$name.png")
-        message = "Saved to your gallery, in the album “VST What Changed”."
+        message = Message("Saved to your gallery, in the album “VST What Changed”.")
     }
 
     fun shareReport(phone: PhoneNow, report: Report) = work(null) { sendReport(getApplication(), htmlReport(getApplication(), phone, report), shareName(report) + ".html") }
@@ -102,6 +126,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun load() {
         phone = store.phone()
         result = store.result() ?: store.resultFromFile()
+        news = if (phone == null) null else News(getApplication()).line(result)
         ready = true
     }
 
@@ -111,7 +136,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun failed(e: Throwable) {
         Log.w("WhatChanged", "failed", e)
-        message = (e as? Notice)?.message ?: "That didn't work. Please try again. (${e.javaClass.simpleName})"
+        message = Message((e as? Notice)?.message ?: "That didn't work. Please try again. (${e.javaClass.simpleName})", (e as? Notice)?.page == true)
     }
 
     /** One thing at a time, in order. Without a [title] the screen stays as it is. */

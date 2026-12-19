@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,6 +59,7 @@ import com.vst.whatchanged.Section
 import com.vst.whatchanged.about
 import com.vst.whatchanged.aboutDetail
 import com.vst.whatchanged.androidName
+import com.vst.whatchanged.breakable
 import com.vst.whatchanged.buildNames
 import com.vst.whatchanged.canNotify
 import com.vst.whatchanged.changedApps
@@ -71,8 +74,10 @@ import com.vst.whatchanged.phoneName
 import com.vst.whatchanged.savedLine
 import com.vst.whatchanged.sectionOf
 import com.vst.whatchanged.sideLine
+import com.vst.whatchanged.smallNames
 import com.vst.whatchanged.sorted
 import com.vst.whatchanged.squaresLine
+import com.vst.whatchanged.summary
 import com.vst.whatchanged.surprises
 import com.vst.whatchanged.topLine
 
@@ -80,8 +85,9 @@ import com.vst.whatchanged.topLine
 @Composable
 fun PhoneScreen(
     phone: PhoneNow, report: Report?, onBack: (() -> Unit)?, menu: List<Pair<String, () -> Unit>>,
-    onSection: (Section, Change?) -> Unit, onSurprise: (Group, Change?) -> Unit, onShare: () -> Unit,
+    onSection: (Section, Change?) -> Unit, onSurprise: (Group, Change?) -> Unit, onShare: () -> Unit, news: String?, onNews: (Boolean) -> Unit,
 ) = Page(bottom = {
+    if (news != null) NewsLine(news, onNews)
     if (report == null) ReadyCard() else {
         Text(closingLine(report), Modifier.padding(top = 18.dp, bottom = 18.dp), style = text(14, 21, Muted))
         MainButton("Share", R.drawable.ic_share, onShare)
@@ -97,6 +103,7 @@ fun PhoneScreen(
         Text(listOfNotNull(phone.facts.skin, androidName(phone.facts)).joinToString(), Modifier.padding(top = 2.dp), style = text(18, 26))
     } else {
         Builds(report)
+        summary(report)?.let { Text(it, Modifier.padding(top = 10.dp), style = text(15, 22)) }
     }
     val amber = remember(report) { report?.changedApps().orEmpty() }
     AppStrip(phone.apps.map { it.pkg in amber }, Modifier.padding(top = 18.dp))
@@ -108,6 +115,21 @@ fun PhoneScreen(
         if (report != null) Surprises(report, onSection, onSurprise)
         for (section in Section.entries) SectionPreview(section, phone, report) { onSection(section, null) }
     }
+}
+
+/** One calm line about new versions of the app. It goes away after a tap, or with the cross. */
+@Composable
+private fun NewsLine(line: String, onDone: (Boolean) -> Unit) = Row(
+    Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Card), verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(
+        Modifier.weight(1f).clickable(role = Role.Button) { onDone(true) }.padding(start = 14.dp, top = 12.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(line, style = text(14, 20, Muted))
+        Text("Open our page", style = text(13, 18, Amber, FontWeight.Medium))
+    }
+    IconButton({ onDone(false) }, Modifier.size(48.dp)) { Symbol(R.drawable.ic_close, 16.dp, Muted, label = "Dismiss") }
 }
 
 /** "ZK4 → ZL1". Long names go below each other. */
@@ -123,10 +145,10 @@ private fun Builds(report: Report) {
         }
     } else {
         Column(spoken) {
-            Text(from, style = text(16, 24, Muted))
+            Text(breakable(from), style = text(16, 24, Muted))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Symbol(R.drawable.ic_arrow, 13.dp, Muted)
-                Text(to, style = text(16, 24))
+                Text(breakable(to), style = text(16, 24))
             }
         }
     }
@@ -186,11 +208,18 @@ private fun KeyLine(row: KeyRow) {
         // Modem names are long, so both get the whole width below the name.
         return Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             Text(row.name, style = text(14, 20, Muted), maxLines = 1)
-            Text(before, Modifier.fillMaxWidth().padding(top = 4.dp), style = text(13, 20, Muted), textAlign = TextAlign.End)
+            Text(breakable(before), Modifier.fillMaxWidth().padding(top = 4.dp), style = text(13, 20, Muted), textAlign = TextAlign.End)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 Symbol(R.drawable.ic_arrow, 13.dp, Muted, label = "to")
-                Text(row.value, style = text(13, 20, color, weight), textAlign = TextAlign.End)
+                Text(breakable(row.value), style = text(13, 20, color, weight), textAlign = TextAlign.End)
             }
+        }
+    }
+    if (before == null && row.name.length + row.value.length > 42) {
+        // Some driver names can't be made shorter, so they get the width below the name.
+        return Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Text(row.name, style = text(14, 20, Muted), maxLines = 1)
+            Text(breakable(row.value), Modifier.fillMaxWidth(), style = text(13, 20, color, weight), textAlign = TextAlign.End)
         }
     }
     Row(
@@ -236,7 +265,7 @@ private fun ReadyCard() {
 // ---- One group opened ----
 
 private sealed interface Entry {
-    class Heading(val title: String, val text: String? = null) : Entry
+    class Heading(val title: String, val text: String? = null, val side: String? = null) : Entry
     class Row(val change: Change) : Entry
     class Small(val changes: List<Change>) : Entry
     class Plain(val title: String, val what: String?, val value: String) : Entry
@@ -246,13 +275,16 @@ private sealed interface Entry {
 
 private const val FIRST = 9
 
+/** Says what the numbers at the right edge are. */
+private const val VERSION = "Version"
+
 private fun lines(section: Section, phone: PhoneNow, report: Report?, all: Boolean): List<Entry> = buildList {
     val changes = report?.of(section).orEmpty()
     if (changes.isNotEmpty()) {
         val (system, apps) = changes.partition { it.group == Group.SYSTEM }
         val (small, big) = apps.partition { it.minor }
-        val (removed, there) = big.partition { it.after == null }
-        val (store, update) = there.partition { it.label == MAYBE_STORE }
+        val (store, there) = big.partition { it.label == MAYBE_STORE }
+        val (removed, update) = there.partition { it.after == null }
         if (section != Section.HOOD && (system.isNotEmpty() || update.isNotEmpty() || small.isNotEmpty())) add(Entry.Heading(FROM_UPDATE))
         (system + update).forEach { add(Entry.Row(it)) }
         if (small.isNotEmpty()) add(Entry.Small(small))
@@ -273,7 +305,7 @@ private fun lines(section: Section, phone: PhoneNow, report: Report?, all: Boole
         // For an app we have no words for, its full name says more than "System component".
         .map { Entry.Plain(it.label, about(it.pkg) ?: it.pkg.takeIf { pkg -> pkg != it.label }, it.version) }
     val rest = details + apps
-    if (report != null && rest.isNotEmpty()) add(Entry.Heading("Not changed"))
+    if (report != null && rest.isNotEmpty()) add(Entry.Heading("Not changed", side = VERSION.takeIf { section != Section.HOOD }))
     val cut = !all && section != Section.HOOD && rest.size > FIRST + 1
     addAll(if (cut) rest.take(FIRST) else rest)
     if (cut) add(Entry.More(rest.size - FIRST))
@@ -296,7 +328,10 @@ fun SectionScreen(section: Section, phone: PhoneNow, report: Report?, opened: Ch
                     if (section == Section.HOOD) null else if (apps == 1) "1 system app" else "$apps system apps",
                     report?.let { sideLine(section, phone, it).first.replaceFirstChar(Char::lowercase) },
                 ).joinToString()
-                if (words.isNotEmpty()) Text(words.replaceFirstChar { it.uppercase() }, Modifier.padding(top = 8.dp, bottom = 8.dp), style = text(14, 20, Muted))
+                if (words.isNotEmpty()) Row(Modifier.padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(words.replaceFirstChar { it.uppercase() }, Modifier.weight(1f), style = text(14, 20, Muted))
+                    if (report == null && section != Section.HOOD) Text(VERSION, style = text(13, 20, Muted))
+                }
             }
             LazyColumn(
                 Modifier.fillMaxSize(), rememberLazyListState(start),
@@ -305,7 +340,10 @@ fun SectionScreen(section: Section, phone: PhoneNow, report: Report?, opened: Ch
                 items(list) { line ->
                     when (line) {
                         is Entry.Heading -> Column(Modifier.padding(top = 12.dp, bottom = 8.dp)) {
-                            Text(line.title, Modifier.semantics { heading() }, style = text(14, 20, weight = FontWeight.SemiBold))
+                            Row {
+                                Text(line.title, Modifier.weight(1f).semantics { heading() }, style = text(14, 20, weight = FontWeight.SemiBold))
+                                line.side?.let { Text(it, style = text(13, 20, Muted)) }
+                            }
                             line.text?.let { Text(it, Modifier.padding(top = 2.dp), style = text(13, 18, Muted)) }
                         }
                         is Entry.Row -> {
@@ -316,7 +354,7 @@ fun SectionScreen(section: Section, phone: PhoneNow, report: Report?, opened: Ch
                             var shown by remember { mutableStateOf(false) }
                             val title = if (line.changes.size == 1) "1 app with small changes inside" else "${line.changes.size} apps with small changes inside"
                             Foldable(title, AnnotatedString("Mostly just rebuilt for the update"), shown, { shown = !shown }) {
-                                Panel { Text(line.changes.map { it.title }.distinct().joinToString(), style = text(14, 22, Muted)) }
+                                Panel { Text(smallNames(line.changes), style = text(14, 22, Muted)) }
                             }
                         }
                         is Entry.Plain -> PlainRow(line)
@@ -340,6 +378,12 @@ fun SectionScreen(section: Section, phone: PhoneNow, report: Report?, opened: Ch
 @Composable
 private fun PlainRow(line: Entry.Plain) = Column(Modifier.semantics(mergeDescendants = true) {}) {
     HorizontalDivider(color = LineSoft)
+    // A long driver or build name gets the whole width below its title, and is never cut off.
+    if (line.value.length > 24) return@Column Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(line.title, style = text(16, 22, weight = FontWeight.Medium))
+        line.what?.let { Text(it, style = text(13, 18, Muted)) }
+        Text(breakable(line.value), Modifier.padding(top = 4.dp), style = text(14, 20, Muted))
+    }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
@@ -348,6 +392,6 @@ private fun PlainRow(line: Entry.Plain) = Column(Modifier.semantics(mergeDescend
             Text(line.title, style = text(16, 22, weight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
             line.what?.let { Text(it, style = text(13, 18, Muted), maxLines = 3, overflow = TextOverflow.Ellipsis) }
         }
-        Text(line.value, Modifier.widthIn(max = 150.dp), style = text(14, 20, Muted), textAlign = TextAlign.End, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        Text(breakable(line.value), Modifier.widthIn(max = 150.dp), style = text(14, 20, Muted), textAlign = TextAlign.End, maxLines = 4, overflow = TextOverflow.Ellipsis)
     }
 }

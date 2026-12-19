@@ -36,6 +36,9 @@ jobs:
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
+      - name: No test name, and a planned date for the next version
+        run: python3 ci/check_release.py
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

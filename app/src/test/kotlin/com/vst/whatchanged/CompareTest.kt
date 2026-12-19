@@ -195,4 +195,27 @@ class CompareTest {
         val result = compare(snap(app(settings), texts = mapOf(settings to listOf("t" to "Settings"))), snap(app(settings), texts = mapOf(settings to listOf("t" to "Settings") + hotspot)))
         assertEquals(listOf("wifi_hotspot_devices_title", "wifi_hotspot_devices_blocked"), result.changes[0].names)
     }
+
+    /** Seen on a real phone: Google updated its own parts in the same days, and Samsung got the blame. */
+    @Test fun googlesOwnPartsAreNotTheUpdate() {
+        fun phone(model: String, module: Int, flags: Map<String, Boolean>, vararg apps: JSONObject) = snap(*apps, probes = mapOf("model" to model, "playSystem" to "2026-11-01"), flags = flags).also { json ->
+            json.put("modules", JSONObject().put("com.google.android.tethering", module).put("com.google.android.wifi", 1).put("com.samsung.android.shell", module))
+            val all = json.getJSONObject("flags")
+            for (key in all.keys()) all.getJSONObject(key).put("from", if ("net" in key) "/apex/com.android.tethering" else "/system")
+        }
+        fun both(model: String): Comparison {
+            val inside = app("g.pac") { put("path", "/apex/com.android.tethering/priv-app/Pac@1/Pac.apk") }
+            return compare(phone(model, 1, mapOf("net.a" to false, "ui.a" to false), app("a.b"), inside), phone(model, 2, mapOf("net.a" to true, "net.b" to false, "ui.a" to false, "ui.b" to false), app("a.b")))
+        }
+        val samsung = both("samsung X")
+        val scores = samsung.changes.associate { it.title to it.score }
+        assertEquals(
+            mapOf("New feature switches: 1" to 35, "New feature switches in Google's own parts: 1" to 0, "Feature switches turned on in Google's own parts: 1" to 0, "pac" to 0, "Google Play system update" to 0), scores,
+        )
+        assertEquals("Same date, 1 part updated", samsung.changes.first { it.title == "Google Play system update" }.after)
+        assertEquals(MAYBE_STORE, samsung.changes.first { it.title == "pac" }.label)
+        // On a Pixel they come from the same place as the rest.
+        val pixel = both("Google Pixel").changes.associate { it.title to it.score }
+        assertEquals(listOf(35, 36, 60), listOf("New feature switches: 2", "Feature switches turned on: 1", "pac").map(pixel::get))
+    }
 }

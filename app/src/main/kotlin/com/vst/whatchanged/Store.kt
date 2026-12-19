@@ -10,7 +10,10 @@ import java.time.Duration
 import java.time.OffsetDateTime
 
 /** A problem that can be shown to the person as it is. */
-class Notice(message: String) : Exception(message)
+class Notice(message: String, val page: Boolean = false) : Exception(message)
+
+/** The two snapshots that can be saved as a file. [name] is the file of the older one. */
+class Older(val name: String, val facts: Facts)
 
 /**
  * All files of the app. One snapshot per system build, so a scan after an update never overwrites the "before".
@@ -22,8 +25,19 @@ class Store(private val context: Context) {
     private val phoneFile = File(context.filesDir, "phone.json")
     private val ownResult = File(context.filesDir, "result.json")
     private val fileResult = File(context.filesDir, "result-from-file.json")
+    private val history = History(File(context.filesDir, "results"))
 
-    private fun before(): File? = snapshots.listFiles().orEmpty().filter { it.name.endsWith(".json") && it != current }.maxByOrNull { it.lastModified() }
+    private fun older(): List<File> = snapshots.listFiles().orEmpty().filter { it.name.endsWith(".json") && it != current }
+    private fun before(): File? = older().maxByOrNull { it.lastModified() }
+
+    /** The snapshot from before the update, or null when there is none. Opens the whole file, so not for the main thread. */
+    fun olderSnapshot(): Older? = before()?.let { file -> runCatching { Older(file.name, Facts.ofSnapshot(JSONObject(file.readText()))) }.getOrNull() }
+
+    /** Version 1.0-beta1 kept only the last result. It moves into the history before anything can take its place. */
+    fun keepLastResult() = synchronized(LOCK) {
+        runCatching { Report.from(JSONObject(ownResult.readText())) }.getOrNull()?.let { history.keep(it, replace = false) }
+        Unit
+    }
 
     /** The system was updated and nobody has looked at it yet. */
     fun updateWaiting() = before() != null && (!current.exists() || result() == null)
@@ -41,7 +55,7 @@ class Store(private val context: Context) {
     fun phone(): PhoneNow? {
         if (!current.exists()) return null
         runCatching { PhoneNow.from(JSONObject(phoneFile.readText())) }.getOrNull()?.takeIf { it.facts.incremental == Build.VERSION.INCREMENTAL }?.let { return it }
-        return runCatching { PhoneNow.ofSnapshot(JSONObject(current.readText())).also { write(phoneFile, it.toJson()) } }.getOrNull()
+        return runCatching { PhoneNow.ofSnapshot(JSONObject(current.readText())).also { writeSafely(phoneFile, it.toJson()) } }.getOrNull()
     }
 
     /** Looks at the update, unless that is already done: then null. Uses the snapshot of this build if there is one. */
@@ -68,15 +82,20 @@ class Store(private val context: Context) {
 
     private fun snapshot(progress: (String) -> Unit): JSONObject {
         val json = Scanner(context, progress).scan().json
-        write(current, json)
-        write(phoneFile, PhoneNow.ofSnapshot(json).toJson())
+        writeSafely(current, json)
+        writeSafely(phoneFile, PhoneNow.ofSnapshot(json).toJson())
         return json
     }
 
     private fun compare(now: JSONObject, progress: (String) -> Unit): Report? {
         val before = before() ?: return null
         progress("Comparing…")
-        return report(JSONObject(before.readText()), now, fromFile = false).also { write(ownResult, it.toJson()) }
+        keepLastResult()
+        return report(JSONObject(before.readText()), now, fromFile = false).also {
+            history.keep(it)
+            writeSafely(ownResult, it.toJson())
+            tooOld(older()).forEach(File::delete)
+        }
     }
 
     private fun report(old: JSONObject, now: JSONObject, fromFile: Boolean): Report {
@@ -85,34 +104,29 @@ class Store(private val context: Context) {
         return Report(Facts.ofSnapshot(old), Facts.ofSnapshot(now), result, fromFile)
     }
 
-    /** Written next to it first, so something that breaks off can't damage a good file. */
-    private fun write(file: File, json: JSONObject) {
-        val fresh = File(file.path + ".tmp")
-        fresh.writeText(json.toString())
-        check(fresh.renameTo(file)) { "could not keep ${file.name}" }
-    }
-
     // ---- Files the person saves and opens ----
 
-    fun saveTo(target: Uri) = synchronized(LOCK) {
-        val json = withoutPersonal(JSONObject(current.readText()))
+    /** The snapshot of this build, or the [older] one. That one is only read: its date decides which one is the "before". */
+    fun saveTo(target: Uri, older: String?) = synchronized(LOCK) {
+        val file = if (older == null) current else older().firstOrNull { it.name == older } ?: throw Notice("The older snapshot is no longer there.")
+        val json = withoutPersonal(JSONObject(file.readText()))
         checkNotNull(context.contentResolver.openOutputStream(target, "wt")).use { it.write(json.toString().toByteArray()) }
     }
 
-    /** Compares a "before" file with this phone. The file can come from anyone, so nothing in it is trusted. */
-    fun open(source: Uri, progress: (String) -> Unit): Report = synchronized(LOCK) {
+    /** Compares a "before" file with this phone, and tells if a newer app made it. The file can come from anyone, so nothing in it is trusted. */
+    fun open(source: Uri, progress: (String) -> Unit): Pair<Report, Boolean> = synchronized(LOCK) {
         progress("Reading the file…")
         val bytes = checkNotNull(context.contentResolver.openInputStream(source)).use { it.readAtMost(MAX_FILE) }
             ?: throw Notice("This file is too big to be a snapshot.")
         val old = runCatching { JSONObject(String(bytes)) }.getOrNull()?.takeIf { it.optString("format") == "vst-what-changed-snapshot" }
             ?: throw Notice("This isn't a snapshot file from VST What Changed.")
-        if (old.optInt("formatVersion") > FORMAT_VERSION) throw Notice("This file was made by a newer version of the app. Update the app first.")
+        if (old.optInt("formatVersion") > FORMAT_VERSION) throw Notice("This file was made by a newer version of the app. Update the app first.", page = true)
         if (Facts.ofSnapshot(old).incremental == Build.VERSION.INCREMENTAL) {
             throw Notice("This file is from the same system version that is on this phone now, so there is nothing to compare.")
         }
         val now = if (current.exists()) JSONObject(current.readText()) else snapshot(progress)
         progress("Comparing…")
-        report(old, now, fromFile = true).also { write(fileResult, it.toJson()) }
+        report(old, now, fromFile = true).also { writeSafely(fileResult, it.toJson()) } to madeByNewer(old.optString("createdBy"), BuildConfig.VERSION_NAME)
     }
 
     private fun InputStream.readAtMost(limit: Int): ByteArray? = readNBytes(limit + 1).takeIf { it.size <= limit }

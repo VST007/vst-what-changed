@@ -110,8 +110,8 @@ fun sectionOf(change: Change): Section = when {
 /** System and app changes of one group. The surprises have their own place. */
 fun Report.of(section: Section) = result.changes.filter { (it.group == Group.SYSTEM || it.group == Group.APPS) && sectionOf(it) == section }
 
-/** What the amber numbers count. A new build name comes with every update and is at the top of the page already. */
-fun counts(change: Change) = !change.minor && change.label != MAYBE_STORE && change.title != "Build"
+/** What the amber numbers count: everything that is listed as changed by the update, so the number always matches the list. */
+fun counts(change: Change) = !change.minor && change.label != MAYBE_STORE
 
 /** The apps whose squares are amber. */
 fun Report.changedApps(): Set<String> = result.of(Group.APPS).filter { counts(it) && it.after != null }.mapNotNullTo(HashSet()) { it.pkg }

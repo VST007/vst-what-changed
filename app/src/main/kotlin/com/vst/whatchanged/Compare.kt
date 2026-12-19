@@ -79,6 +79,9 @@ class Comparer(
     private val noNewTexts = LinkedHashMap<String, String>()
     private val oldApps = apps(old)
     private val newApps = apps(new)
+    /** Parts of Android that Google updates by itself, such as "tethering", when both snapshots have them with another version. */
+    private val googleParts = modules(old).let { a -> modules(new).filter { (name, version) -> name in a && a[name] != version }.keys }
+    private val pixel = probe(new, "model").orEmpty().startsWith("Google")
 
     fun compare(): Comparison {
         system()
@@ -132,6 +135,15 @@ class Comparer(
         row("modem", "Modem", 40, "modem") { it.substringBefore(',') }
         row("bootloader", "Bootloader", 0)
         row("playSystem", "Google Play system update", 30)
+        // Google can update single parts and keep the date.
+        val play = probe(new, "playSystem")
+        if (play != null && play == probe(old, "playSystem") && googleParts.isNotEmpty()) {
+            val count = if (googleParts.size == 1) "1 part" else "${googleParts.size} parts"
+            out += Change(
+                Group.SYSTEM, "Google Play system update", play, "Same date, $count updated", SYSTEM_PARTS["Google Play system update"],
+                listOf("By the update, or by Google Play since the last snapshot", googleParts.sorted().joinToString { words(it) }),
+            )
+        }
         row("webView", "WebView", 0) { it.substringAfter(' ') }
     }
 
@@ -177,7 +189,7 @@ class Comparer(
                     Group.APPS, name, null, version(app), about, listOf("New system app"), source(app), if (quiet) 0 else if (pkg in KNOWN_APPS) 80 else 62, pkg = pkg, minor = quiet,
                 )
                 b == null -> if (newApps[pkg] == null) {
-                    out += Change(Group.APPS, name, version(app), null, about, listOf("No longer on the phone"), score = if (quiet) 0 else 60, pkg = pkg, minor = quiet)
+                    out += Change(Group.APPS, name, version(app), null, about, listOf("No longer on the phone"), MAYBE_STORE.takeIf { ofGoogle(app) }, if (quiet || ofGoogle(app)) 0 else 60, pkg = pkg, minor = quiet)
                 }
                 else -> {
                     val texts = clues(pkg, name, a, b)
@@ -226,6 +238,10 @@ class Comparer(
             about, seen, source(b), score, pkg = pkg, minor = quiet || (!newVersion && (texts ?: 0) == 0 && screens.isEmpty() && asks.isEmpty()),
         )
     }
+
+    /** Lives inside a part that Google updated. On a Pixel those come with the system update. */
+    private fun ofGoogle(app: JSONObject) = !pixel && part(app.optString("path")) in googleParts
+    private fun part(path: String) = if (path.startsWith("/apex/")) partName(path.removePrefix("/apex/").substringBefore('/')) else null
 
     private fun source(app: JSONObject) = if (app.optBoolean("updatedOutsideSystem")) MAYBE_STORE else FROM_UPDATE
     private fun version(app: JSONObject) = app.optString("versionName").ifBlank { app.optLong("versionCode").toString() }
@@ -336,19 +352,30 @@ class Comparer(
         if (a.length() == 0 || b.length() == 0) return
         fun line(name: String) = b.getJSONObject(name).optString("about").ifBlank { words(name.substringAfterLast('.')) }
         fun isOn(json: JSONObject, name: String) = json.getJSONObject(name).optBoolean("on")
-        val names = b.keys().asSequence().toList().sorted()
-        val fresh = names.filter { !a.has(it) }
-        val on = names.filter { a.has(it) && !isOn(a, it) && isOn(b, it) }
-        val off = names.filter { a.has(it) && isOn(a, it) && !isOn(b, it) }
-        fun add(title: String, list: List<String>, score: Int) {
-            if (list.isNotEmpty()) out += Change(Group.CLUES, "$title: ${list.size}", what = SWITCHES, seen = list.map(::line).sortedBy { it.contains("fix", ignoreCase = true) }, label = CLUE, score = score)
+        // Switches inside a part that Google updated say nothing about what the phone maker has planned.
+        val (google, system) = b.keys().asSequence().toList().sorted().partition { !pixel && part(b.getJSONObject(it).optString("from")) in googleParts }
+        for ((names, ofGoogle) in listOf(system to false, google to true)) {
+            fun add(title: String, list: List<String>, score: Int) {
+                if (list.isNotEmpty()) out += Change(
+                    Group.CLUES, "$title${if (ofGoogle) " in Google's own parts" else ""}: ${list.size}", what = SWITCHES,
+                    seen = list.map(::line).sortedBy { it.contains("fix", ignoreCase = true) }, label = if (ofGoogle) "$CLUE. May be from Google Play" else CLUE, score = if (ofGoogle) 0 else score,
+                )
+            }
+            add("New feature switches", names.filter { !a.has(it) }, 35)
+            add("Feature switches turned on", names.filter { a.has(it) && !isOn(a, it) && isOn(b, it) }, 36)
+            add("Feature switches turned off", names.filter { a.has(it) && isOn(a, it) && !isOn(b, it) }, 0)
         }
-        add("New feature switches", fresh, 35)
-        add("Feature switches turned on", on, 36)
-        add("Feature switches turned off", off, 0)
     }
 
     // ---- Helpers ----
+
+    /** "com.google.android.tethering" in the list is "com.android.tethering" as a folder. */
+    private fun partName(name: String) = name.substringBefore('@').removePrefix("com.google.android.").removePrefix("com.android.")
+
+    private fun modules(json: JSONObject): Map<String, Long> {
+        val all = json.optJSONObject("modules") ?: return emptyMap()
+        return all.keys().asSequence().filter { it.startsWith("com.google.android.") }.associate { partName(it) to all.optLong(it) }
+    }
 
     private fun apps(json: JSONObject): Map<String, JSONObject> {
         val all = json.optJSONArray("apps") ?: JSONArray()

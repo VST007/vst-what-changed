@@ -1,9 +1,8 @@
 package com.vst.whatchanged.ui
 
-import androidx.compose.ui.platform.LocalContext
-import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -56,13 +56,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.vst.whatchanged.BuildConfig
 import com.vst.whatchanged.R
 
 fun text(size: Int, line: Int, color: Color = Paper, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = Inter, fontSize = size.sp, lineHeight = line.sp, color = color, fontWeight = weight, fontFeatureSettings = "tnum")
 
 fun title(size: Int, line: Int, color: Color = Paper) =
-    TextStyle(fontFamily = SpaceGrotesk, fontSize = size.sp, lineHeight = line.sp, color = color, fontWeight = FontWeight.SemiBold)
+    TextStyle(fontFamily = SpaceGrotesk, fontSize = size.sp, lineHeight = line.sp, color = color, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
 
 @Composable
 fun Title(value: String, size: Int, line: Int, modifier: Modifier = Modifier) = Text(value, modifier.semantics { heading() }, style = title(size, line))
@@ -87,6 +89,15 @@ fun QuietButton(label: String, @DrawableRes icon: Int? = null, modifier: Modifie
 ) {
     if (icon != null) Symbol(icon, 18.dp, Paper, Modifier.padding(end = 0.dp))
     Text(label, Modifier.padding(start = if (icon != null) 10.dp else 0.dp), style = text(16, 22, weight = FontWeight.Medium))
+}
+
+/** A small window in the style of the app. */
+@Composable
+fun Window(title: String?, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Dialog(onClose) {
+    Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardHigh).verticalScroll(rememberScrollState()).padding(24.dp)) {
+        if (title != null) Title(title, 22, 28, Modifier.padding(bottom = 12.dp))
+        content()
+    }
 }
 
 /** A page that scrolls when it has to, with [bottom] at the lower edge when there is room. Wide screens get a centred column. */
@@ -121,9 +132,7 @@ fun AppHeader(menu: List<Pair<String, () -> Unit>>, onShare: () -> Unit) {
             DropdownMenu(open, { open = false }, shape = RoundedCornerShape(14.dp)) {
                 for ((label, action) in menu) DropdownMenuItem({ Text(label, style = text(15, 22)) }, { open = false; action() })
                 // Says which build is on the phone.
-                val context = LocalContext.current
-                val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0)).versionName }.getOrNull() }
-                if (version != null) Text("Version $version", Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp), style = text(13, 18, Muted))
+                Text("Version ${BuildConfig.VERSION_NAME}", Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp), style = text(13, 18, Muted))
             }
         }
     }

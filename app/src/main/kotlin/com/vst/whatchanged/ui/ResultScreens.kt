@@ -54,6 +54,7 @@ import com.vst.whatchanged.Change
 import com.vst.whatchanged.Group
 import com.vst.whatchanged.R
 import com.vst.whatchanged.Report
+import com.vst.whatchanged.breakable
 import com.vst.whatchanged.bulletin
 import com.vst.whatchanged.differsFrom
 import com.vst.whatchanged.kernelDetails
@@ -61,6 +62,7 @@ import com.vst.whatchanged.niceDate
 import com.vst.whatchanged.openAppSettings
 import com.vst.whatchanged.openBulletin
 import com.vst.whatchanged.patchSpan
+import com.vst.whatchanged.shortDriver
 
 // ---- The surprises: uninvited changes and clues ----
 
@@ -199,6 +201,7 @@ internal fun secondLine(change: Change): AnnotatedString? {
         ' ' in after && change.group == Group.APPS && "Same version" in after -> AnnotatedString(after)
         // The same short names as in the result. The full ones are inside.
         change.title == "Build" && Build.MANUFACTURER.equals("samsung", ignoreCase = true) -> arrow(before.takeLast(3), after.takeLast(3))
+        change.title == "GPU driver" && shortDriver(before) != shortDriver(after) -> arrow(shortDriver(before), shortDriver(after))
         change.title == "Security patch" -> arrow(niceDate(before, short = true), niceDate(after, short = true))
         else -> arrow(before, after)
     }
@@ -207,8 +210,8 @@ internal fun secondLine(change: Change): AnnotatedString? {
 /** "8.2.28.21 → 8.2.28.23", with the part that is new in bright letters. */
 private fun arrow(before: String, after: String) = buildAnnotatedString {
     val from = differsFrom(before, after)
-    append("$before  →  ${after.take(from)}")
-    withStyle(SpanStyle(color = Paper, fontWeight = FontWeight.SemiBold)) { append(after.drop(from)) }
+    append(breakable("$before  →  ${after.take(from)}"))
+    withStyle(SpanStyle(color = Paper, fontWeight = FontWeight.SemiBold)) { append(breakable(after.drop(from))) }
 }
 
 @Composable
@@ -238,7 +241,7 @@ internal fun Details(change: Change) {
                 else -> {
                     if (change.seen.isNotEmpty()) Part("What we can see", change.seen.joinToString("\n"))
                     // Long names are cut off in the row above, so they are shown in full here.
-                    if (change.group == Group.SYSTEM) { Part("Before", change.before.orEmpty()); Part("After", change.after.orEmpty()) }
+                    if (change.group == Group.SYSTEM) { Part("Before", breakable(change.before.orEmpty())); Part("After", breakable(change.after.orEmpty())) }
                 }
             }
         }

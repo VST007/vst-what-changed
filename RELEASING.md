@@ -31,6 +31,8 @@ On GitHub, open Settings > Secrets and variables > Actions > New repository secr
 ## Every release
 
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` and add `release-notes/<version>.md`.
+   Choose `nextVersionPlanned` there too: around that day the app says once that a new version was planned. A build with the real key
+   stops when this date is missing or over, or when the version still has a test name.
 2. Actions > Android build > Run workflow, once as it is (tests on an emulated phone) and once with **signed** ticked.
    The second run gives back the real APK. Install and test it.
 3. Actions > Release > Run workflow on `main`. It makes a draft release with the APK and its SHA-256. Versions with "beta" in the name are marked as a pre-release.

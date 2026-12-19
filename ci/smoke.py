@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Uses the real app on an emulated phone: first snapshot, the same phone twice, a made-up update after a restart, and files."""
-import json, os, re, subprocess, sys, time
+import datetime, json, os, re, subprocess, sys, time
 
 PKG = "com.vst.whatchanged.debug"
 ACTIVITY = f"{PKG}/com.vst.whatchanged.MainActivity"
@@ -145,11 +145,87 @@ def launch():
     sh(f"am start -W -n {ACTIVITY}")
 
 
-adb("install", "app/build/outputs/apk/debug/app-debug.apk")
-assert "android.permission.INTERNET" not in sh(f"dumpsys package {PKG}"), "INTERNET permission found"
-sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+def files(path):
+    return app(f"ls files/{path}", check=False).split()
+
+
+def put(data, path):
+    """Puts a made-up file into the app's own folder."""
+    with open("out/put.json", "w") as f:
+        json.dump(data, f)
+    adb("push", "out/put.json", "/data/local/tmp/put.json")
+    sh("chmod 644 /data/local/tmp/put.json")
+    app(f"cat /data/local/tmp/put.json > files/{path}")
+
+
+def wait_until(check, what, seconds=420):
+    end = time.time() + seconds
+    while time.time() < end:
+        if check():
+            return
+        time.sleep(3)
+    fail(what)
+
+
+def restarted():
+    """What the phone tells the app after a restart."""
+    sh("input keyevent HOME")
+    time.sleep(2)
+    sh(f"am kill {PKG}")
+    # 32: also when the app was stopped, which only this test does.
+    print(sh(f"am broadcast -f 32 -a android.intent.action.BOOT_COMPLETED -n {PKG}/com.vst.whatchanged.BootReceiver"))
+
+
 # The size of a normal phone. The emulator's own screen is tiny.
 sh("wm size 1080x2340; wm density 440")
+adb("root")
+time.sleep(4)
+adb("wait-for-device")
+
+print("0. An update from the first public version keeps everything")
+adb("install", "first-version/app/build/outputs/apk/debug/app-debug.apk")
+sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+launch()
+tap("Save a snapshot", 120)
+wait_file("phone.json")
+find("Home and system")
+sh(f"am force-stop {PKG}")
+now_file = files("snapshots")[0]
+old = read(f"snapshots/{now_file}")
+assert old["createdBy"] == "1.0-beta1"
+here = old["probes"]["incremental"]["value"]
+old["probes"]["incremental"]["value"] = "1111111"
+old["probes"]["securityPatch"]["value"] = "2024-07-05"
+put(old, "snapshots/1111111.json")
+launch()
+wait_file("result.json")
+sh(f"am force-stop {PKG}")
+print("files of the first version, in kB:", app("du -k files/snapshots/* files/*.json"))
+saved = app("md5sum files/snapshots/* files/*.json")
+adb("install", "-r", "app/build/outputs/apk/debug/app-debug.apk")
+assert app("md5sum files/snapshots/* files/*.json") == saved, "the update changed files"
+# The system is updated before the new version was opened even once. Its first work is the job after the restart.
+r = read("result.json")
+assert (r["from"]["incremental"], r["to"]["incremental"]) == ("1111111", here)
+r["to"]["incremental"] = "2222222"
+put(r, "result.json")
+old["probes"]["incremental"]["value"] = "2222222"
+put(old, "snapshots/2222222.json")
+app(f"rm files/snapshots/{now_file} files/phone.json")
+restarted()
+wait_until(lambda: len([f for f in files("results") if f.endswith(".json")]) == 2, "the result of the first version is not in the history")
+kept = {(k["report"]["from"]["incremental"], k["report"]["to"]["incremental"]) for k in (read(f"results/{f}") for f in files("results") if f.endswith(".json"))}
+assert kept == {("1111111", "2222222"), ("2222222", here)}, kept
+wait_until(lambda: read("result.json")["from"]["incremental"] == "2222222", "no new result")
+assert len(files("snapshots")) == 3
+launch()
+find("Looks like")
+shot("0-updated-from-the-first-version")
+sh(f"pm clear {PKG}")
+
+adb("install", "-r", "app/build/outputs/apk/debug/app-debug.apk")
+assert "android.permission.INTERNET" not in sh(f"dumpsys package {PKG}"), "INTERNET permission found"
+sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
 
 print("1. First snapshot")
 launch()
@@ -175,7 +251,7 @@ for i, section in enumerate(("Home and system", "Camera and media", "Network and
     sh("input keyevent BACK")
     time.sleep(2)
 share("now")
-assert "HTML report" not in [n[0] for n in nodes()]
+assert not {"HTML report", "For the curious"} & {n[0] for n in nodes()}
 sh("input keyevent BACK")
 find("Home and system")
 name = app("ls files/snapshots").split()[0]
@@ -234,9 +310,6 @@ adb("push", "out/old.json", "/data/local/tmp/old.json")
 sh("chmod 644 /data/local/tmp/old.json")
 app(f"cat /data/local/tmp/old.json > files/snapshots/old.json; rm files/result.json files/phone.json files/snapshots/{name}")
 sh(f"am kill {PKG}")
-adb("root")
-time.sleep(4)
-adb("wait-for-device")
 print(sh(f"am broadcast -a android.intent.action.BOOT_COMPLETED -n {PKG}/com.vst.whatchanged.BootReceiver"))
 wait_file("result.json")
 time.sleep(4)
@@ -278,31 +351,56 @@ print("4. Saving a file, and opening one")
 for _ in range(4):
     swipe(up=False)
 tap("More")
-find("Version ")
+find("Version 1.")
 shot("9-menu")
+tap("Check for updates")
+find("This app has no internet permission")
+find("You have 1.")
+shot("9-updates")
+tap("Close")
+tap("More")
 tap("Your phone now")
 find("Home and system")
 shot("9-now-after-update")
 sh("input keyevent BACK")
 tap("More")
 tap("Save as file")
-# The menu has to be gone, or "Save" is found there again.
-time.sleep(6)
-tap("SAVE")
-find("Saved. Your own apps")
-shot("10-file-saved")
-tap("OK")
-files = sh("ls /sdcard/Download/").split()
-saved = next(f for f in files if f.startswith("vst-snapshot-"))
-shared = json.loads(adb("exec-out", f"cat /sdcard/Download/{saved}", binary=True))
-assert all(a["system"] and "permissionsOn" not in a for a in shared["apps"])
-assert PKG not in json.dumps(shared["apps"]) and "default.browser" not in shared["probes"]
+find("Which snapshot?")
+shot("10-which-snapshot")
+before_files = app("ls -l files/snapshots")
+for i, (choice, patch) in enumerate((("This phone now", None), ("Before the update", "2024-08-05"))):
+    if i:
+        tap("More")
+        tap("Save as file")
+    tap(choice)
+    # The window has to be gone, or "Save" is found there again.
+    time.sleep(6)
+    tap("SAVE")
+    find("Saved. Your own apps")
+    shot(f"10-file-saved-{i}")
+    tap("OK")
+    newest = sh("ls -t /sdcard/Download/").split()[0]
+    print("saved", newest)
+    assert newest.startswith("vst-snapshot-") and ("AE3A-240806-005" in newest) == bool(patch), newest
+    shared = json.loads(adb("exec-out", f"cat /sdcard/Download/{newest}", binary=True))
+    assert (shared["probes"]["securityPatch"]["value"] == patch) == bool(patch)
+    assert all(a["system"] and "permissionsOn" not in a for a in shared["apps"])
+    assert PKG not in json.dumps(shared["apps"]) and "default.browser" not in shared["probes"]
+assert app("ls -l files/snapshots") == before_files, "saving changed a snapshot"
+# A file from a newer released version proves that there is one.
+s["createdBy"] = "1.7"
+with open("out/old.json", "w") as f:
+    json.dump(s, f)
 adb("push", "out/old.json", "/sdcard/Download/before.json")
 tap("More")
 tap("Open a snapshot file")
 time.sleep(4)
 shot("11-picker")
 tap("before.json")
+find("This file says", 120)
+find("Open the page")
+shot("12-newer-version")
+tap("OK")
 find("Compared with a file", 120)
 shot("12-from-file")
 tap("Settings: Private space")
@@ -366,7 +464,66 @@ share("small")
 crashes = adb("logcat", "-d", "-b", "crash")
 assert PKG not in crashes, crashes[-3000:]
 
-print("7. The release version, next to the test version")
+print("7. A new version was planned")
+gradle = open("app/build.gradle.kts").read()
+planned = datetime.date.fromisoformat(re.search(r'nextVersionPlanned = "(.*)"', gradle)[1])
+
+
+def day(date):
+    sh("settings put global auto_time 0")
+    sh(date.strftime("date %m%d1200%Y.00"))
+    time.sleep(2)
+    assert sh("date +%F").strip() == date.isoformat(), "the clock did not move"
+
+
+def weekly():
+    sh("input keyevent HOME")
+    time.sleep(2)
+    print(sh(f"cmd jobscheduler run -f {PKG} 2", check=False))
+    time.sleep(12)
+    # The same job also makes a new snapshot when the old one is from another day.
+    today = sh("date +%F").strip()
+    wait_until(lambda: read("phone.json")["facts"]["createdAt"].startswith(today), "the weekly work did not finish")
+    return f"{PKG}|2|" in sh("cmd notification list")
+
+
+real = datetime.date.fromisoformat(sh("date +%F").strip())
+day(planned - datetime.timedelta(1))
+assert not weekly(), "too early"
+day(planned + datetime.timedelta(1))
+if not weekly():
+    fail("no notification about the planned version")
+sh("cmd statusbar expand-notifications")
+shot("17-planned")
+adb("logcat", "-c")
+tap("A new version was planned")
+time.sleep(4)
+shot("17-page")
+started = adb("logcat", "-d", "-b", "all")
+assert "vst007.github.io" in started, "the page was not opened"
+assert not weekly(), "said twice"
+launch()
+find("More")
+# Both lines: first the one after a system update, then the planned one, and only after 30 days.
+scroll_to("A new system is a good moment to check for a newer version of this app.")
+shot("17-line-after-update")
+tap("Dismiss")
+time.sleep(2)
+assert not [n for n in nodes() if "good moment" in n[0] or "was planned" in n[0]], "a line too much"
+day(planned + datetime.timedelta(31))
+sh("input keyevent HOME")
+time.sleep(2)
+launch()
+scroll_to("A new version was planned for about now. Take a look.")
+shot("17-line-planned")
+tap("Dismiss")
+time.sleep(2)
+assert not [n for n in nodes() if "was planned" in n[0]], "the line stayed"
+day(real)
+crashes = adb("logcat", "-d", "-b", "crash")
+assert PKG not in crashes, crashes[-3000:]
+
+print("8. The release version, next to the test version")
 sh(f"am force-stop {PKG}")
 PKG = "com.vst.whatchanged"
 adb("install", "app/build/outputs/apk/release/app-release.apk")

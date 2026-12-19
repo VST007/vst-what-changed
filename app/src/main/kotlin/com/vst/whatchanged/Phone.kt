@@ -8,6 +8,9 @@ import android.os.Build
 import android.provider.Settings
 
 private val GALAXY = mapOf(
+    "SM-S948" to "Galaxy S26 Ultra", "SM-S947" to "Galaxy S26+", "SM-S942" to "Galaxy S26",
+    "SM-F966" to "Galaxy Z Fold7", "SM-F766" to "Galaxy Z Flip7", "SM-F956" to "Galaxy Z Fold6", "SM-F741" to "Galaxy Z Flip6",
+    "SM-F946" to "Galaxy Z Fold5", "SM-F731" to "Galaxy Z Flip5", "SM-S731" to "Galaxy S25 FE", "SM-S721" to "Galaxy S24 FE",
     "SM-S938" to "Galaxy S25 Ultra", "SM-S937" to "Galaxy S25 Edge", "SM-S936" to "Galaxy S25+", "SM-S931" to "Galaxy S25",
     "SM-S928" to "Galaxy S24 Ultra", "SM-S926" to "Galaxy S24+", "SM-S921" to "Galaxy S24",
     "SM-S918" to "Galaxy S23 Ultra", "SM-S916" to "Galaxy S23+", "SM-S911" to "Galaxy S23",
@@ -48,6 +51,9 @@ fun bulletin(): Pair<String, String> = when (Build.MANUFACTURER.lowercase()) {
     "google" -> "Google's Pixel bulletin" to "https://source.android.com/docs/security/bulletin/pixel"
     else -> "Google's Android bulletin" to "https://source.android.com/docs/security/bulletin"
 }
+
+/** Our page that knows the newest version. Opened in the browser, because the app itself can't look. */
+fun openUpdatePage(context: Context) = context.openFirst(Intent(Intent.ACTION_VIEW, Uri.parse(updatePage(BuildConfig.VERSION_NAME))))
 
 private fun Context.openFirst(vararg intents: Intent) {
     for (intent in intents) {

@@ -23,6 +23,9 @@ internal fun safe(text: String) = buildString {
     }
 }
 
+/** A long version or build name, which may break after its own separators. */
+private fun long(text: String) = safe(breakable(text)).replace("\u200B", "<wbr>")
+
 internal fun reportBody(phone: PhoneNow, report: Report, name: String): String = buildString {
     val changes = report.result.changes.filter { !it.personal }
     val ids = changes.withIndex().associate { (i, change) -> change to "c$i" }
@@ -33,8 +36,10 @@ internal fun reportBody(phone: PhoneNow, report: Report, name: String): String =
     append("<div class=\"phone\">${safe(name)}${modelCode(report.to, name)?.let { " <span>${safe(it)}</span>" }.orEmpty()}</div></header>\n")
     append("<h1 class=\"builds$long\"><span>${safe(from)}</span> <i>→</i> ${safe(to)}</h1>\n")
     append("<p class=\"lead\">${safe(headline(report))}</p>")
+    summary(report)?.let { append("<p>${safe(it)}</p>") }
     append("<p class=\"dim\">${safe(listOfNotNull(phone.facts.skin, androidName(phone.facts)).joinToString())}. ")
-    append("Before: ${safe(niceDate(report.from.createdAt, short = true))}. After: ${safe(niceDate(report.to.createdAt, short = true))}.")
+    val (before, after) = snapshotDates(report)
+    append("Before: ${safe(before)}. After: ${safe(after)}.")
     if (report.fromFile) append(" Compared with a snapshot file.")
     append("</p>\n")
     for (warning in report.result.warnings) append("<p class=\"warn\">${safe(warning)}</p>\n")
@@ -53,18 +58,22 @@ internal fun reportBody(phone: PhoneNow, report: Report, name: String): String =
     for (group in listOf(Group.SYSTEM, Group.APPS, Group.UNINVITED, Group.CLUES)) {
         if (group == Group.UNINVITED && report.fromFile) continue
         val (small, big) = changes.filter { it.group == group }.partition { it.minor }
-        append("<section><h2>${group.title} <span>${big.size}</span></h2>\n")
+        append("<section><h2>${group.title} <span>${big.count(::counts)}</span></h2>\n")
         when (group) {
             Group.UNINVITED -> append("<p class=\"dim\">Things that were switched on or came back, by the update or by a person since then.</p>\n")
             Group.CLUES -> append("<p class=\"dim\">New texts and switches inside the system and its apps. Clues, not confirmed: the feature behind them may never launch.</p>\n")
             else -> Unit
         }
         if (big.isEmpty()) append("<p class=\"none\">Nothing found.</p>\n")
-        for (change in big) change(change, ids.getValue(change))
+        // The number above is about the update, so store updates come after it, as in the app.
+        val (store, update) = big.partition { group == Group.APPS && !counts(it) }
+        for (change in update) change(change, ids.getValue(change))
         if (small.isNotEmpty()) {
             append("<details class=\"row\"><summary><b>${small.size} ${if (small.size == 1) "app" else "apps"} with small changes inside</b><span class=\"dim\">Mostly just rebuilt for the update</span></summary><div>")
-            append("<p>${safe(small.map { it.title }.distinct().joinToString())}</p></div></details>\n")
+            append("<p>${safe(smallNames(small))}</p></div></details>\n")
         }
+        if (store.isNotEmpty()) append("<h3>$MAYBE_STORE <span>${store.size}</span></h3>\n<p class=\"dim\">These were updated outside the system update.</p>\n")
+        for (change in store) change(change, ids.getValue(change))
         if (group == Group.SYSTEM && report.result.missing.isNotEmpty()) {
             append("<p class=\"dim\">${safe(missingWords(report).replaceFirstChar { it.uppercase() })}: ${safe(report.result.missing.joinToString())}.</p>\n")
         }
@@ -72,13 +81,13 @@ internal fun reportBody(phone: PhoneNow, report: Report, name: String): String =
     }
 
     append("<section><h2>The phone now</h2>\n<details class=\"row\"><summary><b>System</b><span class=\"dim\">${phone.details.size} parts</span></summary><div><table>")
-    for (detail in phone.details) append("<tr><td>${safe(detail.title)}</td><td class=\"v\">${safe(if (detail.title == "Security patch") niceDate(detail.value) else detail.value)}</td></tr>")
+    for (detail in phone.details) append("<tr><td>${safe(detail.title)}</td><td class=\"v\">${long(if (detail.title == "Security patch") niceDate(detail.value) else detail.value)}</td></tr>")
     append("</table></div></details>\n")
     for (section in Section.entries) {
         val apps = sorted(phone.apps.filter { sectionOf(it.pkg) == section })
         if (apps.isEmpty()) continue
         append("<details class=\"row\"><summary><b>${safe(section.title)}</b><span class=\"dim\">${appCount(apps.size)}</span></summary><div><table>")
-        for (app in apps) append("<tr><td>${safe(app.label)}<small>${safe(app.pkg)}</small></td><td class=\"v\">${safe(app.version)}</td></tr>")
+        for (app in apps) append("<tr><td>${safe(app.label)}<small>${safe(app.pkg)}</small></td><td class=\"v\">${long(app.version)}</td></tr>")
         append("</table></div></details>\n")
     }
     append("</section>\n<footer><p>${safe(closingLine(report))}</p><p>Made on the phone by VST What Changed. The person's own apps are left out.</p></footer>\n")
@@ -93,7 +102,7 @@ private fun StringBuilder.change(change: Change, id: String) {
         before != null && after != null -> {
             val (a, b) = if (change.title == "Security patch") niceDate(before, short = true) to niceDate(after, short = true) else before to after
             val same = if (change.title == "Security patch") 0 else differsFrom(a, b)
-            "${safe(a)} <i>→</i> ${safe(b.take(same))}<em>${safe(b.drop(same))}</em>"
+            "${long(a)} <i>→</i> ${long(b.take(same))}<em>${long(b.drop(same))}</em>"
         }
         after != null && change.group == Group.APPS -> "<em>New, ${safe(after)}</em>"
         before != null && change.group == Group.APPS -> "Removed, was ${safe(before)}"

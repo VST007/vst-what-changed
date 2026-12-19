@@ -39,7 +39,7 @@ import com.vst.whatchanged.Report
 import com.vst.whatchanged.shareName
 
 @Composable
-fun ShareScreen(model: MainViewModel, phone: PhoneNow, report: Report?, onSaveFile: () -> Unit, onBack: () -> Unit) = Page {
+fun ShareScreen(model: MainViewModel, phone: PhoneNow, report: Report?, onBack: () -> Unit) = Page {
     val picture by produceState<Bitmap?>(null, phone, report) { value = model.picture(phone, report) }
     val name = remember(phone, report) { if (report == null) shareName(phone) else shareName(report) }
     BackHeader("Share", onBack)
@@ -55,9 +55,9 @@ fun ShareScreen(model: MainViewModel, phone: PhoneNow, report: Report?, onSaveFi
         MainButton("Share picture", R.drawable.ic_share) { picture?.let { model.sharePicture(it, name) } }
         QuietButton("Save to Gallery", R.drawable.ic_save) { picture?.let { model.savePicture(it, name) } }
     }
+    if (report == null) return@Page
     Text("For the curious", Modifier.padding(top = 32.dp, bottom = 8.dp).semantics { heading() }, style = text(14, 20, weight = FontWeight.SemiBold))
-    if (report != null) FileRow(R.drawable.ic_code, "HTML report", "Every change in one file, works offline") { model.shareReport(phone, report) }
-    FileRow(R.drawable.ic_file, "“Before” file", "Lets others with this phone model compare", onSaveFile)
+    FileRow(R.drawable.ic_code, "HTML report", "Every change in one file, works offline") { model.shareReport(phone, report) }
 }
 
 @Composable

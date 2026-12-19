@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// About when the next version is planned. Around that day the app says so once. Choose it again for every release.
+val nextVersionPlanned = "2027-01-31"
+
 android {
     namespace = "com.vst.whatchanged"
     compileSdk = 36
@@ -13,8 +16,9 @@ android {
         minSdk = 33
         targetSdk = 36
         // 1.2.3 -> 10203, so 1.0 is 10000 and its betas are 9901, 9902... Raise both every time.
-        versionCode = 9901
-        versionName = "1.0-beta1"
+        versionCode = 9902
+        versionName = "1.0-beta2-test1"
+        buildConfigField("String", "NEXT_VERSION", "\"$nextVersionPlanned\"")
     }
 
     // One fixed debug key in the repo, so a new APK installs over the old one and keeps its snapshot.
@@ -62,6 +66,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

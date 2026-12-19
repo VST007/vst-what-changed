@@ -57,8 +57,9 @@ class PhoneNowTest {
             listOf("ColorOS: 17 > 17.1 *", "Security patch: 1 Dec 2026 > 1 Jan 2027 *", "Kernel: 6.18.21, rebuilt *", "GPU driver: r54p1"),
             keyRows(Section.HOOD, phone, report).map { it.text() },
         )
-        // ColorOS, patch and kernel. The build name is at the top and not counted.
-        assertEquals("3 changed" to true, sideLine(Section.HOOD, phone, report))
+        // ColorOS, patch, build and kernel: the number is always what the opened group lists.
+        assertEquals(4, report.of(Section.HOOD).size)
+        assertEquals("4 changed" to true, sideLine(Section.HOOD, phone, report))
         assertEquals("1 changed" to true, sideLine(Section.OTHER, phone, report))
         assertEquals("2 of 6 system apps changed, in amber.", squaresLine(phone, report))
         assertEquals(listOf("two"), report.surprises().map { it.title })

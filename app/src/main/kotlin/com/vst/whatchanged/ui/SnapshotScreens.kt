@@ -35,7 +35,10 @@ fun StartScreen(onSave: () -> Unit, onOpenFile: () -> Unit) {
                 "Save a snapshot before you update. After it, the app compares by itself and shows you the result.",
                 Modifier.padding(top = 16.dp), style = text(15, 22, Muted),
             )
-            Text("Works offline. No ads, no tracking.", Modifier.padding(top = 16.dp, bottom = 24.dp), style = text(15, 22, Muted))
+            Text(
+                "The app sees the list of your apps, but never looks inside your own ones. It has no internet access, no ads and no tracking.",
+                Modifier.padding(top = 16.dp, bottom = 24.dp), style = text(15, 22, Muted),
+            )
             MainButton("Save a snapshot", onClick = onSave)
             TextButton(onOpenFile, Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp)) {
                 Text("Already updated? Open a snapshot file", style = text(15, 22, Muted, FontWeight.Medium), textAlign = TextAlign.Center)

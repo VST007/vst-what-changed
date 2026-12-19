@@ -5,38 +5,67 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.vst.whatchanged.BuildConfig
+import com.vst.whatchanged.Facts
 import com.vst.whatchanged.MainViewModel
+import com.vst.whatchanged.Message
 import com.vst.whatchanged.PhoneNow
 import com.vst.whatchanged.Place
 import com.vst.whatchanged.Report
+import com.vst.whatchanged.breakable
+import com.vst.whatchanged.buildName
+import com.vst.whatchanged.buildNames
 import com.vst.whatchanged.canNotify
+import com.vst.whatchanged.niceDate
+import com.vst.whatchanged.openUpdatePage
 import com.vst.whatchanged.phoneName
-import java.time.LocalDate
+import com.vst.whatchanged.snapshotName
 
 @Composable
 fun AppRoot(model: MainViewModel) {
     val context = LocalContext.current
-    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(model::saveTo) }
+    // Which snapshot goes into the file that is being picked. Null is this phone now.
+    var savingOlder by rememberSaveable { mutableStateOf<String?>(null) }
+    var updates by remember { mutableStateOf(false) }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let { model.saveTo(it, savingOlder) }
+    }
     // Not every file app knows .json, so all files can be picked. The app checks what is inside.
     val opener = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(model::open) }
     val asker = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    val openFile = { runCatching { opener.launch(arrayOf("*/*")) }.onFailure { model.message = "No file picker was found on this phone." }; Unit }
-    val saveFile = {
-        val name = "vst-snapshot-${phoneName()}-${LocalDate.now()}".replace(Regex("[^A-Za-z0-9-]+"), "-") + ".json"
-        runCatching { saver.launch(name) }.onFailure { model.message = "No file picker was found on this phone." }
-        Unit
+    val openFile = { runCatching { opener.launch(arrayOf("*/*")) }.onFailure { model.message = Message("No file picker was found on this phone.") }; Unit }
+    fun save(facts: Facts, build: String, older: String?) {
+        savingOlder = older
+        runCatching { saver.launch(snapshotName(phoneName(), build, facts.createdAt) + ".json") }.onFailure { model.message = Message("No file picker was found on this phone.") }
     }
+    val saveFile = { model.askWhatToSave { model.phone?.facts?.let { save(it, buildName(it), null) } } }
     LaunchedEffect(model.askToNotify) {
         if (model.askToNotify) {
             model.askToNotify = false
@@ -48,7 +77,7 @@ fun AppRoot(model: MainViewModel) {
     val busy = model.busy
     BackHandler(model.places.isNotEmpty() && busy == null, back)
 
-    val menu: List<Pair<String, () -> Unit>> = listOf("Save as file" to saveFile, "Scan again" to model::scan, "Open a snapshot file" to openFile)
+    val menu: List<Pair<String, () -> Unit>> = listOf("Save as file" to saveFile, "Scan again" to model::scan, "Open a snapshot file" to openFile, "Check for updates" to { updates = true })
 
     @Composable
     fun Phone(phone: PhoneNow, report: Report?, onBack: (() -> Unit)?) = PhoneScreen(
@@ -58,6 +87,8 @@ fun AppRoot(model: MainViewModel) {
         onSection = { section, change -> model.places += Place.Part(section, report, change) },
         onSurprise = { group, change -> if (report != null) model.places += Place.Surprises(report, group, change) },
         onShare = { model.places += Place.Share(report) },
+        // Only on the first page, never on top of an opened file or an older look at the phone.
+        news = model.news.takeIf { onBack == null }, onNews = { open -> model.newsDone(); if (open) openUpdatePage(context) },
     )
 
     val pages = rememberSaveableStateHolder()
@@ -72,7 +103,7 @@ fun AppRoot(model: MainViewModel) {
             else -> pages.SaveableStateProvider(if (place == null) 0 else System.identityHashCode(place)) {
                 when (place) {
                     is Place.Surprises -> SurprisesScreen(place.report, place.group, place.open, back)
-                    is Place.Share -> ShareScreen(model, phone, place.report, saveFile, back)
+                    is Place.Share -> ShareScreen(model, phone, place.report, back)
                     is Place.Part -> SectionScreen(place.section, phone, place.report, place.open, back)
                     is Place.Result -> Phone(phone, place.report, back)
                     Place.Now -> Phone(phone, null, back)
@@ -86,8 +117,44 @@ fun AppRoot(model: MainViewModel) {
         AlertDialog(
             onDismissRequest = { model.message = null },
             confirmButton = { TextButton({ model.message = null }) { Text("OK", style = text(15, 22, Amber, FontWeight.Medium)) } },
-            text = { Text(message, style = text(15, 22)) },
+            dismissButton = if (!message.page) null else {
+                { TextButton({ model.message = null; openUpdatePage(context) }) { Text("Open the page", style = text(15, 22, Amber, FontWeight.Medium)) } }
+            },
+            text = { Text(message.text, style = text(15, 22)) },
             containerColor = CardHigh,
         )
+    }
+    model.saveChoice?.let { choice ->
+        val close = { model.saveChoice = null }
+        val (before, now) = buildNames(choice.older.facts, choice.now)
+        Window("Save as file", close) {
+            Text("Which snapshot? Your own apps are never in the file.", Modifier.padding(bottom = 12.dp), style = text(15, 22, Muted))
+            Choice("This phone now", "$now, ${niceDate(choice.now.createdAt, short = true)}") { close(); save(choice.now, now, null) }
+            Choice("Before the update", "$before, ${niceDate(choice.older.facts.createdAt, short = true)}") { close(); save(choice.older.facts, before, choice.older.name) }
+            HorizontalDivider(Modifier.padding(bottom = 16.dp), color = LineSoft)
+            QuietButton("Cancel", onClick = close)
+        }
+    }
+    if (updates) Window("Check for updates", { updates = false }) {
+        Text(
+            "This app has no internet permission, because your privacy matters. So it can't look for updates by itself. See if there is a new version on our page.",
+            style = text(15, 22),
+        )
+        Text("You have ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 12.dp, bottom = 20.dp), style = text(15, 22, weight = FontWeight.Medium))
+        MainButton("Open the page") { updates = false; openUpdatePage(context) }
+        QuietButton("Close", modifier = Modifier.padding(top = 10.dp)) { updates = false }
+        Text("Opens in your browser.", Modifier.fillMaxWidth().padding(top = 12.dp), style = text(13, 18, Muted), textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun Choice(title: String, line: String, onClick: () -> Unit) = Column {
+    HorizontalDivider(color = LineSoft)
+    Column(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 64.dp).padding(vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    ) {
+        Text(title, style = text(16, 22, weight = FontWeight.Medium))
+        Text(breakable(line), style = text(13, 18, Muted))
     }
 }

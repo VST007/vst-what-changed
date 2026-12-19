@@ -68,6 +68,27 @@ class ShareTest {
         assertTrue("href=\"#c1\"" in html && "id=\"c1\"" in html)
     }
 
+    /** The app, the squares and the report all have to say the same number. */
+    @Test fun theNumbersInTheReportMatchTheList() {
+        val boot = Change(Group.SYSTEM, "Bootloader", "B1", "B2")
+        val build = Change(Group.SYSTEM, "Build", "ZK4", "ZL1")
+        val report = report(patch, kernel, build, boot, app("a"), app("shop", score = 0, label = MAYBE_STORE))
+        assertEquals("4 changed" to true, sideLine(Section.HOOD, phone(), report))
+        assertEquals(4, report.of(Section.HOOD).size)
+        val html = reportBody(phone(PhoneApp("pkg.a", "a", "1.0.3"), PhoneApp("pkg.shop", "shop", "1.0.3")), report, "Galaxy X")
+        assertTrue(html, "<h2>System <span>4</span>" in html && "<h2>Apps <span>1</span>" in html && "May be from a store <span>1</span>" in html)
+        assertTrue("1 of 2 system apps changed, in amber." in html)
+        assertTrue(summary(report)!! in html)
+    }
+
+    @Test fun longNamesBreakAtTheirSeparators() {
+        val sep = "\u200B"
+        assertEquals("V@${sep}0842.6 (GIT@${sep}abc, Ia1)", breakable("V@0842.6 (GIT@abc, Ia1)"))
+        assertEquals(breakable("a_b/c"), breakable(breakable("a_b/c")))
+        assertEquals("8.2.28", breakable("8.2.28"))
+        assertTrue("G_<wbr>1" in reportBody(phone(PhoneApp("p", "p", "G_1")), report(), "X"))
+    }
+
     @Test fun textsFromAppsCantChangeThePage() {
         val bad = "<script>alert('1')</script>\"&"
         val change = Change(Group.CLUES, bad, bad, bad, bad, listOf(bad), bad, 5, pkg = bad, names = listOf(bad))

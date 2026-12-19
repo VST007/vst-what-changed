@@ -12,7 +12,7 @@ VST What Changed has no internet permission, no accounts, no ads and no analytic
 
 ## What stays on your phone
 
-The snapshots and results are kept in the app's own storage, which other apps can't open and which is not in Android's backup.
+The snapshots, and one result for each update, are kept in the app's own storage, which other apps can't open and which is not in Android's backup.
 Uninstalling the app deletes them.
 
 ## What leaves the app, only when you choose it
@@ -21,6 +21,9 @@ Uninstalling the app deletes them.
   choices about them are left out.
 - Android hands them to the app or folder you pick. Pictures you save stay in your gallery after the app is gone.
 - Links such as the official security bulletin open in your browser.
+- **Check for updates**, and the few reminders about new versions, open our page https://vst007.github.io/vst-what-changed/ in your
+  browser. The page is on GitHub and asks GitHub for the list of versions, so GitHub sees that visit, like any website. The app puts
+  its own version at the end of the address, in a part that browsers don't send to any server. The page has no cookies and no analytics.
 
 ## Permissions
 
@@ -28,7 +31,7 @@ Uninstalling the app deletes them.
 | --- | --- |
 | See all installed apps | Compare the system apps before and after an update, and warn you if it changed one of your own |
 | Run at startup | Notice after a restart that the phone was updated |
-| Notifications | Say once that the result is ready. Optional |
+| Notifications | Say once that the result is ready, and once that a new version of the app was planned. Optional, and each can be switched off |
 
 ## Questions
 

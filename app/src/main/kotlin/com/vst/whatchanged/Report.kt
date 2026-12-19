@@ -114,6 +114,13 @@ fun withoutPersonal(snapshot: JSONObject): JSONObject {
 
 // ---- Words for the screens ----
 
+/** "vst-snapshot-Galaxy-S25-Ultra-ZL1-2026-12-19", so nobody has to guess which snapshot a file holds. */
+fun snapshotName(phone: String, build: String, createdAt: String) =
+    "vst-snapshot-$phone-$build-${date(createdAt) ?: ""}".replace("+", "-Plus").replace(Regex("[^A-Za-z0-9-]+"), "-").trim('-')
+
+/** Lets long names break after their own separators, instead of anywhere in the middle of a word. */
+fun breakable(text: String) = text.replace(Regex("(?<=[_/,:@)])(?=[^\\s\u200B])"), "\u200B")
+
 /** "ZK4" and "ZL1" on Samsung, the build name elsewhere. */
 fun buildNames(from: Facts, to: Facts): Pair<String, String> {
     if (from.samsung && to.samsung) {
@@ -133,6 +140,21 @@ fun buildName(facts: Facts) = if (facts.samsung) facts.incremental.takeLast(3)
 else Regex("[A-Z0-9]{4}\\.\\d{6}\\.\\d{3}[A-Z0-9.]*").find(facts.build)?.value
     ?: Regex("_(\\d+(\\.\\d+){3})").find(facts.build)?.groupValues?.get(1) ?: facts.build
 
+/** Samsung's test builds have a Z where finished ones count their versions: "S948BXXU7ZZLF", but "S948BXXU7CZLC". */
+fun oneUiBeta(facts: Facts) = facts.samsung && Regex("[A-Z]{2}[US][0-9A-Z]Z[A-Z][A-L][0-9A-Z]$").containsMatchIn(facts.incremental)
+
+/** The days of both snapshots, with the time when it was the same day. */
+fun snapshotDates(report: Report): Pair<String, String> {
+    val (a, b) = report.from.createdAt to report.to.createdAt
+    val days = niceDate(a, short = true) to niceDate(b, short = true)
+    if (days.first != days.second) return days
+    fun time(text: String) = runCatching { OffsetDateTime.parse(text).format(DateTimeFormatter.ofPattern(" HH:mm", Locale.US)) }.getOrDefault("")
+    return days.first + time(a) to days.second + time(b)
+}
+
+/** The names of apps that were only rebuilt: first the ones people know, then the internal ones. */
+fun smallNames(changes: List<Change>) = changes.map { it.title }.distinct().partition { '.' !in it }.let { (known, internal) -> known + internal }.joinToString()
+
 /** "Security update, 4 system apps" */
 fun headline(report: Report): String {
     val from = report.from
@@ -142,6 +164,7 @@ fun headline(report: Report): String {
         // A beta only calls itself "DEV", so nobody can tell which beta it is.
         to.android.isNotEmpty() && to.android.none { it.isDigit() } && from.incremental != to.incremental -> "Android beta update"
         from.android != to.android -> "${androidName(from)} to ${to.android}"
+        oneUiBeta(to) && from.incremental != to.incremental -> "One UI beta update"
         from.patch != null && to.patch != null && from.patch != to.patch -> "Security update"
         else -> null
     }

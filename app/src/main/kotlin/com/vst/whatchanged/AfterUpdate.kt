@@ -29,6 +29,7 @@ class BootReceiver : BroadcastReceiver() {
 class BackgroundJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
+            if (params.jobId == WEEKLY) runCatching { News(applicationContext).notifyIfPlanned() }.onFailure { Log.w("WhatChanged", "no reminder", it) }
             val done = runCatching {
                 val store = Store(applicationContext)
                 if (store.updateWaiting()) {
