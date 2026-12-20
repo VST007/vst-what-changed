@@ -16,8 +16,8 @@ android {
         minSdk = 33
         targetSdk = 36
         // 1.2.3 -> 10203, so 1.0 is 10000 and its betas are 9901, 9902... Raise both every time.
-        versionCode = 9905
-        versionName = "1.0-beta3-test1"
+        versionCode = 9906
+        versionName = "1.0-beta3-test2"
         buildConfigField("String", "NEXT_VERSION", "\"$nextVersionPlanned\"")
     }
 

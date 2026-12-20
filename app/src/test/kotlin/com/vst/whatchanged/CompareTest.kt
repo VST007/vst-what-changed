@@ -173,6 +173,16 @@ class CompareTest {
         assertEquals(mapOf("Gesture double tap sleep" to listOf("gesture_double_tap_sleep_title", "gesture_double_tap_sleep_summary")), found.mapValues { (_, list) -> list.map { it.first } })
     }
 
+    @Test fun anAlmostEmptyAppListIsNotUsed() {
+        fun list(count: Int, system: Boolean = true) = JSONArray(List(count) { JSONObject().put("package", "a$it").put("system", system).put("installed", true) })
+        assertFalse(hasAppList(null))
+        assertFalse(hasAppList(list(0)))
+        assertFalse(hasAppList(list(3)))
+        // Only the person's own apps is not a system list either.
+        assertFalse(hasAppList(list(200, system = false)))
+        assertTrue(hasAppList(list(150)))
+    }
+
     @Test fun ordinaryUpdatesShareOneLine() {
         val camera = "com.sec.android.app.camera"
         val apps = listOf("a.one", "a.two", "a.three", camera)

@@ -55,7 +55,9 @@ class Store(private val context: Context) {
         ?.takeIf { it.to.incremental == Build.VERSION.INCREMENTAL }
 
     /** What "your phone now" shows. Made from the snapshot again when an older version of the app wrote it. */
-    fun phone(): PhoneNow? {
+    fun phone(): PhoneNow? = readPhone()?.takeIf { it.apps.size >= 20 }
+
+    private fun readPhone(): PhoneNow? {
         if (!current.exists()) return null
         runCatching { PhoneNow.from(JSONObject(phoneFile.readText())) }.getOrNull()?.takeIf { it.facts.incremental == Build.VERSION.INCREMENTAL }?.let { return it }
         return runCatching { PhoneNow.ofSnapshot(JSONObject(current.readText())).also { writeSafely(phoneFile, it.toJson()) } }.getOrNull()
@@ -64,9 +66,14 @@ class Store(private val context: Context) {
     /** Looks at the update, unless that is already done: then null. Uses the snapshot of this build if there is one. */
     fun lookAtUpdate(progress: (String) -> Unit): Report? = synchronized(LOCK) {
         if (!updateWaiting()) return null
-        val now = if (current.exists()) JSONObject(current.readText()) else snapshot(progress)
-        compare(now, progress)
+        compare(currentOrNew(progress), progress)
     }
+
+    /** The snapshot of this build, or a new one when there is none or it has no app list. */
+    private fun currentOrNew(progress: (String) -> Unit) = usable(current) ?: snapshot(progress)
+
+    private fun usable(file: File): JSONObject? =
+        if (!file.exists()) null else runCatching { JSONObject(file.readText()) }.getOrNull()?.takeIf { hasAppList(it.optJSONArray("apps")) }
 
     /** A new snapshot of this build. With [compare] also a new result, if there is a "before". */
     fun scan(compare: Boolean, progress: (String) -> Unit) = synchronized(LOCK) {
@@ -91,10 +98,10 @@ class Store(private val context: Context) {
     }
 
     private fun compare(now: JSONObject, progress: (String) -> Unit): Report? {
-        val before = before() ?: return null
+        val before = older().sortedByDescending { it.lastModified() }.firstNotNullOfOrNull(::usable) ?: return null
         progress("Comparing…")
         keepLastResult()
-        return report(JSONObject(before.readText()), now, fromFile = false).also {
+        return report(before, now, fromFile = false).also {
             history.keep(it)
             writeSafely(ownResult, it.toJson())
             tooOld(older()).forEach(File::delete)
@@ -127,7 +134,8 @@ class Store(private val context: Context) {
         if (Facts.ofSnapshot(old).incremental == Build.VERSION.INCREMENTAL) {
             throw Notice("This file is from the same system version that is on this phone now, so there is nothing to compare.")
         }
-        val now = if (current.exists()) JSONObject(current.readText()) else snapshot(progress)
+        if (!hasAppList(old.optJSONArray("apps"))) throw Notice("This file has no list of system apps, so it can't be compared.")
+        val now = currentOrNew(progress)
         progress("Comparing…")
         report(old, now, fromFile = true).also { writeSafely(fileResult, it.toJson()) } to madeByNewer(old.optString("createdBy"), BuildConfig.VERSION_NAME)
     }

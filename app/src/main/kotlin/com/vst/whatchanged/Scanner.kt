@@ -36,6 +36,13 @@ const val FORMAT_VERSION = 3
 /** One line on the screen. [ok] is false when the phone refused or gave nothing back. */
 class Probe(val group: String, val key: String, val label: String, val ok: Boolean, val value: String)
 
+/**
+ * Some phones keep the app list back until the person allows it, and give an almost empty one before that.
+ * Compared with a real one, every app would look removed or new. Real phones have hundreds of system apps.
+ */
+internal fun hasAppList(apps: JSONArray?) =
+    apps != null && (0 until apps.length()).count { apps.optJSONObject(it)?.let { app -> app.optBoolean("system") && app.optBoolean("installed", true) } == true } >= 20
+
 class ScanResult(val probes: List<Probe>, val json: JSONObject)
 
 class Scanner(private val context: Context, private val progress: (String) -> Unit) {
@@ -48,6 +55,7 @@ class Scanner(private val context: Context, private val progress: (String) -> Un
         system()
         progress("Reading the apps…")
         val apps = apps()
+        if (!hasAppList(apps)) throw Notice("Your phone didn't show this app the list of system apps, so there is nothing to save or compare. If your phone asks to allow it, say yes and try again.")
         val texts = JSONObject()
         inside(apps, texts)
         progress("Finishing…")
