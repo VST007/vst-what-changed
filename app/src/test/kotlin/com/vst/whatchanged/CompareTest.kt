@@ -95,7 +95,7 @@ class CompareTest {
         val old = listOf("title" to "Settings", "old_name" to "Same words", "label" to "Old wording")
         val new = listOf("title" to "Settings", "new_name" to "Same words", "label" to "New wording") + hotspot
         val result = compare(snap(app(settings), texts = mapOf(settings to old)), snap(app(settings), texts = mapOf(settings to new)))
-        assertEquals(listOf("settings: Wifi hotspot", "settings: reworded texts"), result.changes.map { it.title })
+        assertEquals(listOf("settings: Wifi hotspot devices", "settings: reworded texts"), result.changes.map { it.title })
         assertEquals(listOf("Connected devices", "Blocked devices"), result.changes[0].seen)
         assertEquals(CLUE, result.changes[0].label)
     }
