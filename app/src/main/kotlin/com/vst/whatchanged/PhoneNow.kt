@@ -113,6 +113,13 @@ internal fun shortValue(title: String, value: String) = when (title) {
     else -> value
 }
 
+/** "RELEASE-7.02.05.123-260101-01021234-R" is "7.02.05.123" for people. Short versions stay as they are. */
+internal fun shortVersion(version: String) =
+    if (version.length <= 20) version else Regex("^(?:[A-Za-z]+[-_])?(\\d+(?:\\.\\d+){2,})[-_ (]").find(version)?.groupValues?.get(1) ?: version
+
+/** Both short, unless the part that changed would be lost. */
+internal fun shortVersions(before: String, after: String) = (shortVersion(before) to shortVersion(after)).takeIf { it.first != it.second } ?: (before to after)
+
 // ---- The page ----
 
 /** One line under the name of a group. [before] is only there when the version changed, and [hot] means the update changed it. */
@@ -178,12 +185,12 @@ fun keyRows(section: Section, phone: PhoneNow, report: Report?): List<KeyRow> {
         val app = choices.firstNotNullOfOrNull { pkg -> phone.apps.firstOrNull { it.pkg == pkg } } ?: return null
         val change = changes.firstOrNull { it.group == Group.APPS && it.pkg == app.pkg && !it.minor }
             // Some brands write words such as "R-initial" here, which say nothing on the first page.
-            ?: return if (app.version.any { it.isDigit() }) KeyRow(name, null, app.version, false) else null
+            ?: return if (app.version.any { it.isDigit() }) KeyRow(name, null, shortVersion(app.version), false) else null
         val after = change.after ?: app.version
         return when {
-            change.before == null -> KeyRow(name, null, "$after, new", counts(change))
-            after.startsWith("Same version") -> KeyRow(name, null, if (change.before.any { it.isDigit() }) "${change.before}, changed inside" else "Changed inside", counts(change))
-            else -> KeyRow(name, change.before, after, counts(change))
+            change.before == null -> KeyRow(name, null, "${shortVersion(after)}, new", counts(change))
+            after.startsWith("Same version") -> KeyRow(name, null, if (change.before.any { it.isDigit() }) "${shortVersion(change.before)}, changed inside" else "Changed inside", counts(change))
+            else -> shortVersions(change.before, after).let { (a, b) -> KeyRow(name, a, b, counts(change)) }
         }
     }
     fun detail(title: String): KeyRow? {

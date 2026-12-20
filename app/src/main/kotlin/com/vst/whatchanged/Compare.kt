@@ -436,7 +436,11 @@ internal fun topics(texts: List<Pair<String, String>>, hidden: Boolean): Map<Str
     val broad = pairs.filter { (key, list) -> key != null && list.size >= 2 }.keys.groupBy { it!![0] }.filterValues { it.size >= 3 }.keys
     for ((key, list) in pairs) when {
         key != null && key[0] in broad -> out.merge(words(key[0]), list) { a, b -> a + b }
-        key != null && list.size >= 2 -> out[words(key.joinToString("_"))] = list
+        // "gesture_double_tap_sleep_summary" and "gesture_double_tap_sleep_title" are about "gesture double tap sleep". The title says it best.
+        key != null && list.size >= 2 -> {
+            val shared = list.map { parts(it.first) }.reduce { a, b -> a.zip(b).takeWhile { (x, y) -> x == y }.map { it.first } }
+            out[words(shared.take(5).joinToString("_"))] = list.sortedBy { !it.first.endsWith("_title") }
+        }
         else -> left += list
     }
     if (left.isNotEmpty()) out[null] = left

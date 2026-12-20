@@ -168,6 +168,11 @@ class CompareTest {
         assertEquals(mapOf("Pad" to 6, "Wifi x" to 2, null to 1), found.mapValues { it.value.size })
     }
 
+    @Test fun topicsAreNamedByAllTheyShare() {
+        val found = topics(listOf("gesture_double_tap_sleep_summary", "gesture_double_tap_sleep_title").map { it to it }, false)
+        assertEquals(mapOf("Gesture double tap sleep" to listOf("gesture_double_tap_sleep_title", "gesture_double_tap_sleep_summary")), found.mapValues { (_, list) -> list.map { it.first } })
+    }
+
     @Test fun ordinaryUpdatesShareOneLine() {
         val camera = "com.sec.android.app.camera"
         val apps = listOf("a.one", "a.two", "a.three", camera)

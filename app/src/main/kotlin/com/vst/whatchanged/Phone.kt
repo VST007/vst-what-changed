@@ -3,6 +3,7 @@ package com.vst.whatchanged
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -33,10 +34,46 @@ private val marketName: String? by lazy {
     }?.let { if (Build.MANUFACTURER.equals("OPPO", ignoreCase = true)) it.removePrefix("OPPO ") else it }
 }
 
-/** Brands hide this screen in different places, so fall back to Settings. */
-fun openSoftwareUpdate(context: Context) = context.openFirst(
-    Intent("android.settings.SYSTEM_UPDATE_SETTINGS"), Intent(Settings.ACTION_DEVICE_INFO_SETTINGS), Intent(Settings.ACTION_SETTINGS),
-)
+private const val GOOGLE = "com.google.android.gms"
+
+/** The maker's own app for system updates. Only confirmed names: a wrong one is worse than About phone. */
+private fun updateApp(maker: String) = when (maker.lowercase()) {
+    "google" -> GOOGLE
+    "samsung" -> "com.wssyncmldm"
+    "xiaomi", "redmi", "poco" -> "com.android.updater"
+    "oppo", "oneplus", "realme" -> "com.oplus.ota"
+    else -> null
+}
+
+/** For apps without an icon: the name of their first screen. */
+private val UPDATE_SCREENS = mapOf("com.android.updater" to "com.android.updater.MainActivity")
+
+/** One way to the update page: Android's own link, answered by [pkg], or with [link] false the app [pkg] itself. */
+internal data class UpdateStep(val pkg: String, val link: Boolean)
+
+/**
+ * Where to look for system updates, best first. [answering] are the system apps that answer Android's link to the update page.
+ * Google's page is left out on other brands: it says "up to date" there while the maker's own update is waiting.
+ */
+internal fun updateSteps(maker: String, answering: List<String>): List<UpdateStep> {
+    val own = updateApp(maker)
+    val others = answering.filter { it != own && it != GOOGLE }.map { UpdateStep(it, true) }
+    if (own == null) return others
+    // Google's app is much more than updates, so it is never opened as an app.
+    return listOfNotNull(UpdateStep(own, true).takeIf { own in answering }, UpdateStep(own, false).takeIf { own != GOOGLE }) + others
+}
+
+/** Each brand has its own update page. When it can't be found, About phone is where people look for it. */
+fun openSoftwareUpdate(context: Context) {
+    val link = Intent("android.settings.SYSTEM_UPDATE_SETTINGS")
+    val answering = runCatching { context.packageManager.queryIntentActivities(link, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())) }
+        .getOrDefault(emptyList()).map { it.activityInfo }.filter { it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 }.map { it.packageName }.distinct()
+    val intents = updateSteps(Build.MANUFACTURER, answering).flatMap { step ->
+        if (step.link) listOf(Intent(link).setPackage(step.pkg))
+        else listOfNotNull(context.packageManager.getLaunchIntentForPackage(step.pkg), UPDATE_SCREENS[step.pkg]?.let { Intent().setClassName(step.pkg, it) })
+    }
+    context.openFirst(*intents.toTypedArray(), Intent(Settings.ACTION_DEVICE_INFO_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+}
 
 fun openAppSettings(context: Context, pkg: String) =
     context.openFirst(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)), Intent(Settings.ACTION_SETTINGS))

@@ -101,6 +101,39 @@ class PhoneNowTest {
         assertNull(of("Google X", "android", "17"))
     }
 
+    @Test fun longVersionsAreShortOnTheFirstPage() {
+        val long = "RELEASE-7.02.05.123-260101-01021234-R"
+        assertEquals("7.02.05.123", shortVersion(long))
+        for (text in listOf("17.01.260101.r", "6.1.000123.4", "DEV (380300320)", "R-initial", "v2101010101(Some-Viewer-App)", "")) assertEquals(text, shortVersion(text))
+        assertEquals("7.02.05.123" to "7.02.06.4", shortVersions(long, "RELEASE-7.02.06.4-260202-02031234-R"))
+        // Only the part behind it changed, so nothing may be cut off.
+        val rebuilt = "RELEASE-7.02.05.123-260202-02031234-R"
+        assertEquals(long to rebuilt, shortVersions(long, rebuilt))
+        val phone = PhoneNow.ofSnapshot(snap(listOf(app("com.miui.home", long)), "model" to "Xiaomi X"))
+        assertEquals(listOf("Home screen: 7.02.05.123"), keyRows(Section.HOME, phone, null).map { it.text() })
+        assertEquals(long, phone.apps.single().version)
+    }
+
+    @Test fun xiaomiBuildsHaveTheirOwnName() {
+        fun facts(incremental: String) = Facts.ofSnapshot(snap(emptyList(), "model" to "Xiaomi X", "build" to "AB1A.260101.001", "incremental" to incremental))
+        val (old, new) = facts("OS4.0.1.0.ABCCNXM") to facts("OS4.0.2.0.ABCCNXM")
+        assertEquals("OS4.0.1.0.ABCCNXM", buildName(old))
+        assertEquals("OS4.0.1.0.ABCCNXM" to "OS4.0.2.0.ABCCNXM", buildNames(old, new))
+        assertEquals("AB1A.260101.001", buildName(facts("12345678")))
+    }
+
+    @Test fun everyBrandOpensItsOwnUpdatePage() {
+        val google = "com.google.android.gms"
+        fun steps(maker: String, vararg answering: String) = updateSteps(maker, answering.toList()).map { (if (it.link) "link " else "app ") + it.pkg }
+        assertEquals(listOf("app com.android.updater"), steps("Xiaomi", google))
+        assertEquals(listOf("link com.oplus.ota", "app com.oplus.ota"), steps("OPPO", google, "com.oplus.ota"))
+        assertEquals(listOf("app com.wssyncmldm", "link com.android.settings"), steps("samsung", "com.android.settings", google))
+        assertEquals(listOf("link $google"), steps("Google", google))
+        // Not a brand we know: its own page if it has one, and never Google's.
+        assertEquals(emptyList<String>(), steps("vivo", google))
+        assertEquals(listOf("link com.example.ota"), steps("HONOR", google, "com.example.ota"))
+    }
+
     @Test fun betaVersions() {
         assertEquals("DEV (380300320)", namedVersion("DEV", 380300320))
         assertEquals("DEV", namedVersion("DEV", 37))

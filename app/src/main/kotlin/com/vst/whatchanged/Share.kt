@@ -72,11 +72,11 @@ private fun shareRow(change: Change, counted: Boolean): ShareRow {
         before == null || after == null -> words(line)
         // The same words as on the page, see [keyRows].
         change.group == Group.APPS && after.startsWith("Same version") ->
-            ShareRow(title, tag, null, (if (before.any { it.isDigit() }) listOf("$before, " to false) else emptyList()) + ("changed inside" to true), counted = counted)
+            ShareRow(title, tag, null, (if (before.any { it.isDigit() }) listOf("${shortVersion(before)}, " to false) else emptyList()) + ("changed inside" to true), counted = counted)
         change.title == "Kernel" && before == after -> ShareRow("Kernel", null, before, listOf("$after, " to false, "rebuilt" to true))
         change.title == "Security patch" -> ShareRow(title, null, niceDate(before, short = true), newWords(niceDate(before, short = true), niceDate(after, short = true)))
         else -> {
-            val (a, b) = shortValue(change.title, before) to shortValue(change.title, after)
+            val (a, b) = if (change.group == Group.APPS) shortVersions(before, after) else shortValue(change.title, before) to shortValue(change.title, after)
             if (a == b) ShareRow(title, tag, null, listOf("$b, " to false, "changed" to true), counted = counted)
             else ShareRow(title, tag, a, b.splitAt(differsFrom(a, b)).filter { it.first.isNotEmpty() }, counted = counted)
         }

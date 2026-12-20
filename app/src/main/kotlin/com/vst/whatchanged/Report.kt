@@ -137,7 +137,8 @@ fun buildNames(from: Facts, to: Facts): Pair<String, String> {
 
 /** Some phones put a lot around the real build name, such as "name-userdebug 15 AE3A.240806.043 12960925 dev-keys" or "PHONE_17.0.2.301(EX01)". */
 fun buildName(facts: Facts) = if (facts.samsung) facts.incremental.takeLast(3)
-else Regex("[A-Z0-9]{4}\\.\\d{6}\\.\\d{3}[A-Z0-9.]*").find(facts.build)?.value
+// Xiaomi's other name is Google's, and stays the same over several updates.
+else Regex("^(OS|V)\\d+(\\.\\d+)+\\.[A-Z]{5,}$").find(facts.incremental)?.value ?: Regex("[A-Z0-9]{4}\\.\\d{6}\\.\\d{3}[A-Z0-9.]*").find(facts.build)?.value
     ?: Regex("_(\\d+(\\.\\d+){3})").find(facts.build)?.groupValues?.get(1) ?: facts.build
 
 /** Samsung's test builds have a Z where finished ones count their versions: "S000BXXU7ZZLF", but "S000BXXU7CZLC". */

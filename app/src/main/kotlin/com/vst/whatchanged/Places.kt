@@ -6,11 +6,63 @@ enum class Section(val title: String) {
 }
 
 /**
- * Sorted by hand for Samsung, Pixel and OPPO. The text is what the app does, and empty when KNOWN_APPS already says it.
+ * Sorted by hand for Samsung, Pixel, OPPO and Xiaomi. The text is what the app does, and empty when KNOWN_APPS already says it.
  * Unlike KNOWN_APPS, this list has no influence on which changes come first.
  */
 private const val SORTED = """
 # OTHER
+com.miui.voiceassist|Xiaomi's voice assistant
+com.miui.voicetrigger|Listens for the words that wake the voice assistant
+com.xiaomi.aicr|Xiaomi's AI engine
+com.xiaomi.aireco|Suggestions from Xiaomi's voice assistant
+com.xiaomi.aiasst.vision|Translates
+com.android.browser|Xiaomi's web browser
+com.xiaomi.market|Xiaomi's app store
+com.xiaomi.account|Your Xiaomi account
+com.miui.cloudservice|Backup and sync with Xiaomi
+com.miui.cloudbackup|Backs up the phone to Xiaomi's cloud
+com.miui.micloudsync|Syncs with Xiaomi's cloud
+com.miui.backup|Backs up the phone
+com.miui.bugreport|Help and feedback
+com.miui.cit|Tests the hardware
+com.bsp.catchlog|Records what the system does, for developers
+com.miui.analytics|Collects usage data for Xiaomi
+com.miui.systemAdSolution|Ads in Xiaomi's own apps
+com.miui.misightservice|Watches the quality of the system
+com.miui.tsmclient|Cards on the phone, for example for paying
+com.miui.nextpay|Part of the cards on the phone
+com.unionpay.tsmservice.mi|Payments with UnionPay
+com.xiaomi.payment|Mi Coins, Xiaomi's own money for its apps
+com.miui.passwords|Keeps your passwords
+com.fido.asm|Signs in with your fingerprint or face
+org.ifaa.aidl.manager|Fingerprint and face for payments
+com.tencent.soter.soterserver|Fingerprint for payments
+com.xiaomi.digitalkey|Car keys on the phone
+com.xiaomi.finddevice|Finds a lost phone
+com.miui.guardprovider|Looks for harmful apps
+com.miui.securityadd|Tools while you play, and earthquake warnings
+com.miui.hybrid|Runs small apps that need no installation
+com.xiaomi.minigame|Small games that need no installation
+com.xiaomi.gamecenter.sdk.service|Services for games
+com.xiaomi.migameservice|AI for games
+com.xiaomi.healthkit|Health and sports data for Xiaomi's apps
+com.xiaomi.xmsf|Messages for Xiaomi's apps
+com.xiaomi.xmsfkeeper|Keeps the messages for Xiaomi's apps running
+com.miui.core|Base of Xiaomi's apps
+com.miui.system|Base of Xiaomi's apps
+com.xiaomi.micloud.sdk|Helps apps to use Xiaomi's cloud
+com.xiaomi.ugd|Updates the graphics driver
+com.qualcomm.qti.gpudrivers.canoe.api36|Graphics driver
+com.qualcomm.qti.poweroffalarm|Lets alarms ring while the phone is off
+com.qualcomm.timeservice|Keeps the clock right
+com.android.provision|The first steps on a new phone
+com.android.devicediagnostics|Tests the hardware
+com.android.backupconfirm|Asks before a full backup
+com.android.sharedstoragebackup|Backs up your files
+com.android.appsearch.apk|Search inside apps
+com.android.rkpdapp|Gets security keys for the phone
+com.android.sdksandbox|Keeps ads apart from the apps that show them
+com.google.android.gms.location.history|Google's location history
 com.android.vending|
 com.google.android.gms|
 com.google.android.webview|
@@ -184,6 +236,36 @@ com.android.safetyregulatoryinfo|Safety and legal texts
 com.android.angle|Runs games on a newer graphics system
 com.google.pixel.digitalkey.timesync|Keeps the time right for car keys
 # HOME
+com.android.updater|Downloads and installs system updates
+com.android.thememanager|Themes, wallpapers and icons
+com.android.quicksearchbox|Search on the whole phone
+com.android.fileexplorer|Xiaomi's file manager
+com.miui.aod|Always On Display and lock screen styles
+com.miui.miwallpaper|Wallpapers
+com.android.wallpapercropper|Crops wallpapers
+com.android.wallpaperbackup|Backs up your wallpaper
+miui.systemui.plugin|Parts of the status bar and panel
+com.android.wm.shell|Split screen and floating windows
+com.miui.notification|Notification settings
+com.xiaomi.barrage|Notifications that move across the screen
+com.miui.personalassistant|The page with cards next to the home screen
+com.miui.touchassistant|A floating button for common actions
+com.miui.contentextension|Actions for text and pictures you hold your finger on
+com.miui.phrase|The clipboard and phrases you use often
+com.miui.securityinputmethod|The keyboard for passwords
+com.sohu.inputmethod.sogou.xiaomi|The Sogou keyboard
+com.xiaomi.type|Xiaomi's AI keyboard
+com.android.inputdevices|Layouts for connected keyboards
+com.miui.securitycenter|Cleaning, battery and safety
+com.miui.powerkeeper|Battery and performance
+com.lbe.security.miui|The permission settings
+com.miui.packageinstaller|Installs and removes apps
+com.xiaomi.misettings|More settings from Xiaomi
+com.miui.accessibility|Helps people who can't hear well
+com.miui.greenguard|Limits for a child's phone
+com.goodix.fingerprint.producttest|Tests the fingerprint sensor
+com.qti.service.colorservice|Screen colors
+com.qualcomm.qti.qcolor|Screen colors
 com.android.avatarpicker|Profile pictures
 com.android.dreams.basic|Screen savers
 com.android.privatespace|A hidden place for private apps
@@ -330,6 +412,13 @@ com.google.assistant.hubui|Screen savers
 com.google.android.nas|Sorts and summarizes notifications
 com.google.android.factoryota|Updates the system before first use
 # MEDIA
+com.miui.mediaviewer|Shows photos, and plays videos and music
+com.miui.extraphoto|Blurs the background in photos
+com.xiaomi.cameramind|Improves pictures from the camera
+com.xiaomi.cameratools|Tools for the camera
+com.miui.screenshot|Takes and crops screenshots
+com.miui.misound|Sound and earphone settings
+com.qualcomm.wfd.service|Shows the screen on a TV
 com.android.oemextensions|Camera effects for other apps
 com.android.photopicker|Lets an app see only the photos you pick
 com.coloros.karaoke|Lets you hear your own voice in the earphones
@@ -427,6 +516,41 @@ com.google.android.apps.pixel.agent|Keeps and searches your screenshots
 com.google.android.apps.pixel.creativeassistant|Makes pictures with AI
 com.google.android.apps.pixel.nowplaying|Recognizes music around you
 # NETWORK
+com.miui.mishare.connectivity|Sends files to devices nearby
+com.milink.service|Connects your devices
+com.xiaomi.mi_connect_service|Connects devices nearby
+com.xiaomi.mirror|Connects your devices
+com.miui.carlink|Connects the phone with your car
+com.xiaomi.mis|Connects the phone with a Xiaomi car
+com.xiaomi.bluetooth|Bluetooth extras
+vendor.qti.bluetooth.xpan|Bluetooth earphones over Wi-Fi
+com.xiaomi.aiasst.service|Help during calls, with AI
+com.miui.audiomonitor|Records calls
+com.miui.yellowpage|Phone numbers of companies
+com.xiaomi.simactivate.service|Activates the SIM card for Xiaomi's services
+com.xiaomi.registration|Services for mobile providers
+com.xiaomi.apn|Internet settings for each mobile provider
+com.xiaomi.carrierconfig|Settings for each mobile provider
+com.xiaomi.metoknlp|Finds where you are with the networks nearby
+com.qualcomm.location|Shares where you are in an emergency
+com.wapi.wapicertmanage|Certificates for Chinese Wi-Fi networks
+org.codeaurora.ims|Calls over 4G, 5G and Wi-Fi
+com.qualcomm.qti.ims|Calls over 4G, 5G and Wi-Fi
+vendor.qti.iwlan|Calls over Wi-Fi
+com.qualcomm.qti.confdialer|Calls with several people
+com.qualcomm.qti.cne|Picks mobile network or Wi-Fi
+com.qualcomm.qti.server.qtiwifi|Wi-Fi extras
+com.qualcomm.qti.uim|Works with the SIM card
+com.qualcomm.qti.uimGbaApp|Works with the SIM card
+com.qualcomm.uimremoteclient|Works with the SIM card
+com.qualcomm.uimremoteserver|Works with the SIM card
+com.qualcomm.qti.remoteSimlockAuth|Works with the SIM card
+com.qualcomm.qcrilmsgtunnel|Passes messages to the modem
+com.qualcomm.atfwd|Passes commands from the modem to the phone
+com.qti.phone|Mobile network
+com.qti.ltebc|Broadcasts over 4G
+vendor.qti.data.ntnsatapp|Data over satellite
+com.xiaomi.mtb|Tests the modem
 com.mediatek.ims|Calls over 4G, 5G and Wi-Fi
 com.mediatek.telephony|Helps with the mobile network
 vendor.mediatek.iwlanservice|Calls over Wi-Fi
