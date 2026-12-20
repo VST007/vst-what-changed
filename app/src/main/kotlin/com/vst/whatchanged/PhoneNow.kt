@@ -14,14 +14,14 @@ class PhoneApp(val pkg: String, val label: String, val version: String, val size
 class Detail(val title: String, val value: String)
 
 /** The phone as it is now: what "your phone now" shows, taken from the big snapshot so the page opens at once. */
-class PhoneNow(val facts: Facts, val details: List<Detail>, val apps: List<PhoneApp>) {
-    fun toJson(): JSONObject = JSONObject().put("version", VERSION).put("facts", facts.toJson())
+class PhoneNow(val facts: Facts, val details: List<Detail>, val apps: List<PhoneApp>, /** The [SCAN] that made it. */ val scan: Int = SCAN) {
+    fun toJson(): JSONObject = JSONObject().put("version", VERSION).put("scan", scan).put("facts", facts.toJson())
         .put("details", JSONArray().also { all -> details.forEach { all.put(JSONArray().put(it.title).put(it.value)) } })
         .put("apps", JSONArray().also { all -> apps.forEach { all.put(it.toJson()) } })
 
     companion object {
         /** Raise it when something is added here, so the page is made again from the snapshot. */
-        private const val VERSION = 3
+        private const val VERSION = 4
 
         fun from(json: JSONObject): PhoneNow? {
             if (json.optInt("version") != VERSION) return null
@@ -29,7 +29,7 @@ class PhoneNow(val facts: Facts, val details: List<Detail>, val apps: List<Phone
             return PhoneNow(
                 Facts.from(json.getJSONObject("facts")),
                 rows("details").map { Detail(it.getString(0), it.getString(1)) },
-                rows("apps").map(::app),
+                rows("apps").map(::app), json.optInt("scan"),
             )
         }
 
@@ -65,7 +65,7 @@ class PhoneNow(val facts: Facts, val details: List<Detail>, val apps: List<Phone
                         permissions(it.optJSONArray("permissionsAsked").strings(), it.optJSONArray("permissionsOn").strings()),
                     )
                 }
-            return PhoneNow(Facts.ofSnapshot(snapshot), details, apps)
+            return PhoneNow(Facts.ofSnapshot(snapshot), details, apps, snapshot.optInt("scan"))
         }
     }
 }

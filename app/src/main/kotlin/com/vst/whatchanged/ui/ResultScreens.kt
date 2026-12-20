@@ -63,6 +63,7 @@ import com.vst.whatchanged.openAppSettings
 import com.vst.whatchanged.openBulletin
 import com.vst.whatchanged.patchSpan
 import com.vst.whatchanged.shortDriver
+import com.vst.whatchanged.unreadLine
 
 // ---- The surprises: uninvited changes and clues ----
 
@@ -109,7 +110,8 @@ private fun items(report: Report, group: Group): List<Item> = buildList {
             if (shown.isNotEmpty()) add(Item.Note("Clue, not confirmed", "These are new inside the system and its apps. The feature behind them may never launch."))
             rows(shown)
             if (result.noNewTexts.isNotEmpty()) add(Item.Heading("No new texts", result.noNewTexts.joinToString(), line = shown.isNotEmpty()))
-            else if (shown.isEmpty()) add(Item.Heading("Nothing found", "No new texts inside the apps."))
+            else if (shown.isEmpty() && result.unread.isEmpty()) add(Item.Heading("Nothing found", "No new texts inside the apps."))
+            unreadLine(report)?.let { add(Item.Heading("Not compared", it, line = shown.isNotEmpty() || result.noNewTexts.isNotEmpty())) }
         }
     }
 }

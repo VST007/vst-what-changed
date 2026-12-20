@@ -81,11 +81,14 @@ class Store(private val context: Context) {
         if (compare) compare(now, progress)
     }
 
+    /** An older version of the app made the snapshot of this build, and couldn't read as much. */
+    fun scanOutdated() = phone()?.let { it.scan < SCAN } ?: false
+
     /** Keeps the snapshot fresh, so that the next result is about the update and not about the weeks before it. */
     fun refreshIfOlderThan(age: Duration): Boolean {
         val facts = phone()?.facts ?: return false
         val made = runCatching { OffsetDateTime.parse(facts.createdAt) }.getOrNull()
-        if (made != null && Duration.between(made, OffsetDateTime.now()) < age) return false
+        if (made != null && !scanOutdated() && Duration.between(made, OffsetDateTime.now()) < age) return false
         scan(compare = false) {}
         return true
     }

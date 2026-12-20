@@ -51,7 +51,8 @@ fun summary(report: Report): String? {
         clear -> parts += "clues to new features spotted"
         clues.isNotEmpty() -> parts += "only small clues to new features"
         // Only when the texts could be compared, and a new app could be a new feature too.
-        result.noNewTexts.isNotEmpty() && fresh == 0 -> parts += "no new features spotted"
+        result.noNewTexts.isNotEmpty() && fresh == 0 -> parts += "no new features spotted" +
+            (result.unread.singleOrNull()?.let { ", but $it couldn't be compared" } ?: if (result.unread.isEmpty()) "" else ", but some key apps couldn't be compared")
     }
 
     val touched = system.isNotEmpty() || apps.isNotEmpty() || removed > 0

@@ -31,6 +31,7 @@ class Change(
 
 /**
  * [same] are the well-known system parts that did not change, [noNewTexts] the key apps without new texts.
+ * [unread] are the key apps whose texts one of the snapshots doesn't have, so there may be more to find in them.
  * [missing] are the system parts the older snapshot doesn't have, so nobody can tell if they changed.
  */
 class Comparison(
@@ -39,6 +40,7 @@ class Comparison(
     val same: List<String> = emptyList(),
     val noNewTexts: List<String> = emptyList(),
     val missing: List<String> = emptyList(),
+    val unread: List<String> = emptyList(),
 ) {
     /** At most five, best first, and never filled up with unimportant ones. */
     val top: List<Change> = run {
@@ -77,6 +79,7 @@ class Comparer(
     private val same = ArrayList<String>()
     private val missing = ArrayList<String>()
     private val noNewTexts = LinkedHashMap<String, String>()
+    private val unread = LinkedHashSet<String>()
     private val oldApps = apps(old)
     private val newApps = apps(new)
     /** Parts of Android that Google updates by itself, such as "tethering", when both snapshots have them with another version. */
@@ -96,7 +99,7 @@ class Comparer(
         val newer = probe(new, "securityPatch")
         if (!samePhone && older != null && newer != null && older > newer) warnings += "The file is from a newer update than the one on this phone, so before and after are swapped."
         val withClues = out.filter { it.group == Group.CLUES }.mapTo(HashSet()) { it.pkg }
-        return Comparison(warnings, out.sortedByDescending { it.score }, same, noNewTexts.filterKeys { it !in withClues }.values.toList(), missing)
+        return Comparison(warnings, out.sortedByDescending { it.score }, same, noNewTexts.filterKeys { it !in withClues }.values.toList(), missing, unread.toList())
     }
 
     // ---- System ----
@@ -290,6 +293,12 @@ class Comparer(
 
     /** Adds the new texts of one app as clues. Returns how many there are, or null if nobody can tell. */
     private fun clues(pkg: String, name: String, a: JSONObject, b: JSONObject): Int? {
+        // No texts at all in a key app means that they couldn't be read, and not that there are none.
+        fun empty(json: JSONObject, app: JSONObject) = full(json, pkg).isNullOrEmpty() && hashes(app).isNullOrEmpty()
+        if (empty(old, a) || empty(new, b)) {
+            if (pkg in CLUE_APPS) unread += name
+            return if (empty(old, a) && empty(new, b) && pkg !in CLUE_APPS && a.has("textHashes")) 0 else null
+        }
         val now = full(new, pkg) ?: if (a.optString("textHashes") == b.optString("textHashes")) emptyList() else textsNow(pkg)
         val before = full(old, pkg)?.map { (n, t) -> crc(n) to crc(t) } ?: hashes(a) ?: return null
         val same = a.has("textHashes") && a.optString("textHashes") == b.optString("textHashes")

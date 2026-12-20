@@ -59,7 +59,7 @@ private fun JSONObject.text(key: String): String? = if (isNull(key)) null else o
 class Report(val from: Facts, val to: Facts, val result: Comparison, val fromFile: Boolean) {
     fun toJson(): JSONObject = JSONObject().put("from", from.toJson()).put("to", to.toJson()).put("fromFile", fromFile)
         .put("warnings", JSONArray(result.warnings)).put("same", JSONArray(result.same)).put("noNewTexts", JSONArray(result.noNewTexts))
-        .put("missing", JSONArray(result.missing))
+        .put("missing", JSONArray(result.missing)).put("unread", JSONArray(result.unread))
         .put("changes", JSONArray().also { all ->
             for (c in result.changes) all.put(
                 JSONObject().put("group", c.group.name).put("title", c.title).put("before", c.before).put("after", c.after).put("what", c.what)
@@ -79,7 +79,7 @@ class Report(val from: Facts, val to: Facts, val result: Comparison, val fromFil
             }
             return Report(
                 Facts.from(json.getJSONObject("from")), Facts.from(json.getJSONObject("to")),
-                Comparison(json.list("warnings"), changes, json.list("same"), json.list("noNewTexts"), if (json.has("missing")) json.list("missing") else emptyList()), json.getBoolean("fromFile"),
+                Comparison(json.list("warnings"), changes, json.list("same"), json.list("noNewTexts"), if (json.has("missing")) json.list("missing") else emptyList(), if (json.has("unread")) json.list("unread") else emptyList()), json.getBoolean("fromFile"),
             )
         }
     }
@@ -95,7 +95,7 @@ private val SHARED_FACTS = setOf(
 /** Takes out the person's own apps and choices. A file is only ever compared by system parts, so nothing useful is lost. */
 fun withoutPersonal(snapshot: JSONObject): JSONObject {
     val out = JSONObject()
-    for (key in listOf("format", "formatVersion", "createdAt", "createdBy", "texts", "modules", "flags", "files", "resources", "features")) {
+    for (key in listOf("format", "formatVersion", "createdAt", "createdBy", "scan", "texts", "modules", "flags", "files", "resources", "features")) {
         if (snapshot.has(key)) out.put(key, snapshot.get(key))
     }
     val probes = snapshot.optJSONObject("probes") ?: JSONObject()
@@ -183,6 +183,13 @@ fun headline(report: Report): String {
 /** For a value that the older snapshot doesn't have. It may have changed or not. */
 fun missingWords(report: Report) = if (report.fromFile) "not in the file" else "not saved before"
 
+/** "The texts of System UI couldn't be compared, so there may be more.", or null when all key apps were compared. */
+fun unreadLine(report: Report): String? {
+    val names = report.result.unread.ifEmpty { return null }
+    val list = if (names.size > 3) "${names.size} key apps" else if (names.size == 1) names[0] else "${names.dropLast(1).joinToString()} and ${names.last()}"
+    return "The texts of $list couldn't be compared, so there may be more."
+}
+
 /** "Still One UI 9.0 and Android 17", or null when both are new. */
 fun stillLine(report: Report): String? {
     val from = report.from
@@ -203,6 +210,7 @@ fun closingLine(report: Report): String {
         parts += if (!report.fromFile && result.of(Group.UNINVITED).isEmpty()) "No app was added, removed or switched back on." else "No system app was added or removed."
     }
     if (result.of(Group.CLUES).isEmpty() && result.noNewTexts.isNotEmpty()) parts += "No new texts in the ${result.noNewTexts.size} key apps checked."
+    unreadLine(report)?.let { parts += it }
     parts += "Some changes are hidden from apps, such as a new look or features switched on later."
     return parts.joinToString(" ")
 }

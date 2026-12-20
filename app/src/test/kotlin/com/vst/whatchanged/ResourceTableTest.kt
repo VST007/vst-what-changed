@@ -58,4 +58,10 @@ class ResourceTableTest {
         for (length in 0 until good.size step 7) assertTrue(runCatching { readTable(good.copyOf(length).inputStream()) }.isFailure)
         assertTrue(runCatching { readTable(ByteArray(64).inputStream()) }.isFailure)
     }
+
+    @Test fun `only apps with their own number are asked another way`() {
+        fun type(app: Int) = TableType(app, "x", 1, "string", 1)
+        assertEquals(1, ownNumbers(listOf(type(0x7e)))?.size)
+        for (usual in listOf(listOf(0x7f), listOf(0x7f, 0x80), listOf(0x01), listOf(0x00), emptyList())) assertEquals(null, ownNumbers(usual.map(::type)))
+    }
 }

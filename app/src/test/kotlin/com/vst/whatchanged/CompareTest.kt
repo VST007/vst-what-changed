@@ -233,4 +233,26 @@ class CompareTest {
         val pixel = both("Google Pixel").changes.associate { it.title to it.score }
         assertEquals(listOf(35, 36, 60), listOf("New feature switches: 2", "Feature switches turned on: 1", "pac").map(pixel::get))
     }
+
+    private val bars = "com.android.systemui"
+    private fun read(vararg texts: Pair<String, String>): JSONObject.() -> Unit = { put("textCount", texts.size).put("textHashes", hashTexts(texts.toList())) }
+
+    /** Version 1.0-beta2 couldn't read System UI on Samsung. The first snapshot that can must not make all of it look new. */
+    @Test fun textsThatCouldNotBeReadBeforeAreNotNew() {
+        val now = arrayOf("a_title" to "Brightness bar", "b_title" to "Volume bar")
+        val result = compare(snap(app(bars, edit = read())), snap(app(bars, 2, code = "c2", edit = read(*now)), texts = mapOf(bars to now.toList())))
+        assertTrue(result.of(Group.CLUES).isEmpty())
+        assertEquals(listOf("systemui"), result.unread)
+        assertTrue(result.noNewTexts.isEmpty())
+        assertFalse(result.changes.single().seen.any { "new text" in it })
+    }
+
+    @Test fun keyAppThatCanNeverBeReadIsNamed() {
+        val result = compare(snap(app(bars, edit = read())), snap(app(bars, 2, code = "c2", edit = read())))
+        assertEquals(listOf("systemui"), result.unread)
+        assertFalse(result.changes.single().seen.any { "No new texts" in it })
+        // An ordinary app without any text is just that.
+        assertTrue(compare(snap(app("a.b", edit = read())), snap(app("a.b", 2, code = "c2", edit = read()))).unread.isEmpty())
+    }
+
 }

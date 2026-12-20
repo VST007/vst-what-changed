@@ -33,6 +33,9 @@ import java.util.concurrent.atomic.AtomicInteger
 
 const val FORMAT_VERSION = 3
 
+/** Raise it when a scan finds more than before, so an older snapshot of the same build is made again. 2: apps with numbers of their own, such as Samsung's System UI. */
+const val SCAN = 2
+
 /** One line on the screen. [ok] is false when the phone refused or gave nothing back. */
 class Probe(val group: String, val key: String, val label: String, val ok: Boolean, val value: String)
 
@@ -68,6 +71,7 @@ class Scanner(private val context: Context, private val progress: (String) -> Un
         val json = JSONObject()
             .put("format", "vst-what-changed-snapshot")
             .put("formatVersion", FORMAT_VERSION)
+            .put("scan", SCAN)
             .put("createdAt", OffsetDateTime.now().toString())
             .put("createdBy", context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0)).versionName)
             .put("phoneLanguage", Locale.getDefault().toLanguageTag())
@@ -425,6 +429,21 @@ class Scanner(private val context: Context, private val progress: (String) -> Un
     /** Names of layouts, icons and so on, plus the values of simple settings. Shows visual changes that have no text. */
     private fun readResources(pkg: String): JSONObject {
         val res = context.createPackageContext(pkg, 0).resources
+        fun line(kind: String, id: Int, name: String) = when (kind) {
+            "bool" -> "$name=${runCatching { res.getBoolean(id) }.getOrNull()}"
+            "integer" -> "$name=${runCatching { res.getInteger(id) }.getOrNull()}"
+            else -> name
+        }
+        ownTypes(pkg)?.let { own ->
+            val found = JSONObject()
+            for (type in own) if (type.name != "string" && type.name != "id") {
+                val names = (0 until type.entries).mapNotNull { entry ->
+                    try { line(type.name, type.id(entry), res.getResourceEntryName(type.id(entry))) } catch (e: Resources.NotFoundException) { null }
+                }
+                if (names.isNotEmpty()) (found.optJSONArray(type.name) ?: JSONArray().also { found.put(type.name, it) }).let { all -> names.sorted().forEach(all::put) }
+            }
+            return found
+        }
         val base = if (pkg == "android") 0x01 shl 24 else 0x7f shl 24
         val out = JSONObject()
         var missingTypes = 0
@@ -439,11 +458,7 @@ class Scanner(private val context: Context, private val progress: (String) -> Un
                     missing = 0
                     if (kind == null) kind = res.getResourceTypeName(id)
                     if (kind == "string" || kind == "id") break
-                    names += when (kind) {
-                        "bool" -> "$name=${runCatching { res.getBoolean(id) }.getOrNull()}"
-                        "integer" -> "$name=${runCatching { res.getInteger(id) }.getOrNull()}"
-                        else -> name
-                    }
+                    names += line(kind.orEmpty(), id, name)
                 } catch (e: Resources.NotFoundException) {
                     if (++missing == if (kind == null) 60 else 2000) break
                 }
@@ -455,10 +470,25 @@ class Scanner(private val context: Context, private val progress: (String) -> Un
         return out
     }
 
+    /** The makers of phones give some of their own apps other numbers, such as 0x7e for System UI on Samsung. */
+    private fun ownTypes(pkg: String): List<TableType>? = runCatching {
+        val info = pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0))
+        ownNumbers(tableTypes((listOf(info.publicSourceDir) + info.splitPublicSourceDirs.orEmpty()).map(::File)))
+    }.getOrNull()
+
     /** Always reads English, so changing the phone's language doesn't look like hundreds of new texts. */
     fun readStrings(pkg: String): List<Pair<String, String>> {
         val english = Configuration(context.resources.configuration).apply { setLocale(Locale.US) }
         val res = context.createPackageContext(pkg, 0).createConfigurationContext(english).resources
+        ownTypes(pkg)?.let { own ->
+            return own.filter { it.name == "string" }.flatMap { type ->
+                (0 until type.entries).mapNotNull { entry ->
+                    try {
+                        (res.getResourceEntryName(type.id(entry)) to res.getText(type.id(entry)).toString()).takeIf { it.second.isNotBlank() }
+                    } catch (e: Resources.NotFoundException) { null }
+                }
+            }
+        }
         // A resource id is the package (0x7f, or 0x01 for Android itself), a type, and an entry number.
         val base = if (pkg == "android") 0x01 shl 24 else 0x7f shl 24
         fun id(type: Int, entry: Int) = base or (type shl 16) or entry

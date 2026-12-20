@@ -85,4 +85,11 @@ class SummaryTest {
         assertEquals("Looks like a small update: 1 system app updated.", words(new, empty, app("a"), checked = false))
         assertNull(words(facts("1", model = "other phone"), new, app("a")))
     }
+
+    @Test fun neverSaysNothingNewWithoutSystemUi() {
+        val report = Report(old, new, Comparison(emptyList(), listOf(patch, build), noNewTexts = listOf("Settings"), unread = listOf("System UI")), false)
+        assertEquals("Looks like mostly fixes: new security patch, no new features spotted, but System UI couldn't be compared.", summary(report))
+        assertTrue("The texts of System UI couldn't be compared, so there may be more." in closingLine(report))
+        assertEquals(listOf("System UI"), Report.from(report.toJson()).result.unread)
+    }
 }

@@ -74,8 +74,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { store.lookAtUpdate { show("Your phone was updated", it) } }.onFailure(::failed)
         }
         load()
-        // Nothing to look at yet, so this can stay quiet. It makes sure the "before" is from just before the update.
-        if (result == null && phone != null) viewModelScope.launch(Dispatchers.IO) {
+        // This can stay quiet: the result doesn't change. It makes sure the "before" is from just before the update, with all that this version can read.
+        if (phone != null && (result == null || store.scanOutdated())) viewModelScope.launch(Dispatchers.IO) {
             runCatching { if (store.refreshIfOlderThan(Duration.ofDays(1))) phone = store.phone() }
         }
     }
@@ -128,14 +128,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun shareReport(phone: PhoneNow, report: Report?) =
         work(null) { sendReport(getApplication(), htmlReport(getApplication(), phone, report), (if (report == null) shareName(phone) else shareName(report)) + ".html") }
-
-    /** Only in test builds. */
-    var check by mutableStateOf<String?>(null)
-
-    fun readCheck() = work("Checking") {
-        show("Checking", "Why some texts can't be read…")
-        check = readCheck(getApplication())
-    }
 
     suspend fun history(): List<Kept> = withContext(Dispatchers.IO) { store.history() }
 

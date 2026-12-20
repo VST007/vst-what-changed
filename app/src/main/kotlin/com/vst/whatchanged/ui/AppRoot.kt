@@ -1,8 +1,6 @@
 package com.vst.whatchanged.ui
 
 import android.Manifest
-import android.content.ClipData
-import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -85,8 +83,7 @@ fun AppRoot(model: MainViewModel) {
 
     val menu: List<Pair<String, () -> Unit>> = listOf(
         "Update history" to { model.places += Place.History; Unit },
-        "Save as file" to saveFile, "Scan again" to model::scan, "Open a snapshot file" to openFile, "Check for updates" to { updates = true }) +
-        if ("test" in BuildConfig.VERSION_NAME) listOf("System UI check" to { model.readCheck(); Unit }) else emptyList()
+        "Save as file" to saveFile, "Scan again" to model::scan, "Open a snapshot file" to openFile, "Check for updates" to { updates = true })
 
     @Composable
     fun Phone(phone: PhoneNow, report: Report?, onBack: (() -> Unit)?) = PhoneScreen(
@@ -156,13 +153,6 @@ fun AppRoot(model: MainViewModel) {
             Choice("Before the update", "$before, $beforeDay") { close(); save(choice.older.facts, before, choice.older.name) }
             HorizontalDivider(Modifier.padding(bottom = 16.dp), color = LineSoft)
             QuietButton("Cancel", onClick = close)
-        }
-    }
-    model.check?.let { found ->
-        Window("System UI check", { model.check = null }) {
-            MainButton("Copy") { context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("System UI check", found)) }
-            Text(breakable(found), Modifier.padding(top = 16.dp), style = text(13, 18))
-            QuietButton("Close", modifier = Modifier.padding(top = 16.dp)) { model.check = null }
         }
     }
     if (updates) Window("Check for updates", { updates = false }) {

@@ -19,6 +19,10 @@ fun tableTypes(apks: List<File>): List<TableType> = apks.flatMap { apk ->
     ZipFile(apk).use { zip -> zip.getEntry("resources.arsc")?.let { entry -> zip.getInputStream(entry).buffered().use(::readTable) } }.orEmpty()
 }
 
+/** The types to ask for one by one, or null for an app with the usual numbers, where looking around finds everything. */
+internal fun ownNumbers(types: List<TableType>): List<TableType>? =
+    types.filter { it.app > 1 }.takeIf { own -> own.isNotEmpty() && own.none { it.app == 0x7f } && types.none { it.app == 1 } }
+
 private const val TABLE = 0x0002
 private const val PACKAGE = 0x0200
 private const val TYPE_SPEC = 0x0202
