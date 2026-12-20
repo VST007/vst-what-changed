@@ -92,6 +92,10 @@ fun opening(context: Context, pkg: String): Opening? {
     val info = runCatching { context.packageManager.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0)) }.getOrNull() ?: return null
     if (!info.enabled) return Opening("No, it is switched off", null)
     val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+    // A home screen app is always open behind everything else, so it needs no icon.
+    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    val current = context.packageManager.resolveActivity(home, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))?.activityInfo?.packageName
+    if (intent == null && pkg == current) return Opening("It's your home screen", null)
     return Opening(if (intent != null) "Yes" else "No, it has no icon", intent)
 }
 

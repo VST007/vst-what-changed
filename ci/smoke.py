@@ -336,6 +336,25 @@ sh("input keyevent BACK")
 find("The Settings app")
 shot("3-search-again")
 tap("Clear")
+sh("input text hotspot")
+sh("input keyevent ENTER")
+for _ in range(8):
+    if any(n[0] == "Hidden texts" for n in nodes()):
+        break
+    swipe()
+find("Found inside the apps")
+shot("3-search-hidden")
+for _ in range(2):
+    swipe()
+x, y = [(n[2], n[3]) for n in nodes() if re.fullmatch(r"\d+ texts.*", n[0])][0]
+sh(f"input tap {x} {y}")
+find("Found inside the app")
+find("Texts")
+shot("3-hidden-app")
+sh("input keyevent BACK")
+for _ in range(10):
+    swipe(up=False)
+tap("Clear")
 sh("input text zzzz")
 find("Nothing found.")
 shot("3-search-nothing")
@@ -398,6 +417,15 @@ for a in [a for a in system if "code" in a and a not in changed][:30]:
 changed[0]["enabledSetting"], changed[0]["enabled"] = 3, False
 s["apps"] = [a for a in s["apps"] if a["package"] != "com.google.android.apps.photos"]
 s["flags"] = dict(list(s["flags"].items())[20:])
+# A list of apps inside Android: in the older system one app was not in it yet, and another one still was.
+strings = s["texts"]["android"]["strings"]
+lists = [x for x in strings if x[0].startswith("config_") and len(re.findall(r"[a-z]\w*(?:\.\w+)+", x[1])) >= 3 and " " not in x[1]]
+print("lists of apps", [x[0] for x in lists])
+made_up = not lists
+if not made_up:
+    parts = re.split(r"([:;,|])", lists[0][1])
+    lists[0][1] = "".join(parts[2:] + [parts[1], "com.example.gone"])
+    by["android"]["textHashes"] = ""
 with open("out/old.json", "w") as f:
     json.dump(s, f)
 sh("input keyevent HOME")
@@ -426,6 +454,18 @@ find("Surprises")
 shot("7-surprises")
 tap("Clues")
 shot("7-surprises-clues")
+if not made_up:
+    change = [c for c in r["changes"] if c["list"]][0]
+    assert sorted(x[2] for x in change["list"] if x[2] != "STILL") == ["NEW", "REMOVED"], change
+    for _ in range(12):
+        if any(n[0] == change["title"] for n in nodes()):
+            break
+        swipe()
+    tap(change["title"])
+    find("com.example.gone")
+    shot("7-list-of-apps")
+    sh("input keyevent BACK")
+    find("Surprises")
 sh("input keyevent BACK")
 find("More")
 for i, section in enumerate(("Home and system", "Camera and media", "Network and calls", "Under the hood", "Other system apps")):

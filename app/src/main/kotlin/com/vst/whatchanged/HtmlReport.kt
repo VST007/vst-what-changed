@@ -133,6 +133,8 @@ private fun StringBuilder.apps(phone: PhoneNow) {
     }
 }
 
+val LIST_PARTS = listOf(InList.NEW to "Added", InList.REMOVED to "Removed", InList.STILL to "Still there")
+
 private fun StringBuilder.change(change: Change, id: String) {
     val before = change.before
     val after = change.after
@@ -146,12 +148,19 @@ private fun StringBuilder.change(change: Change, id: String) {
         }
         after != null && change.group == Group.APPS -> "<em>New, ${safe(after)}</em>"
         before != null && change.group == Group.APPS -> "Removed, was ${safe(before)}"
+        change.list.isNotEmpty() -> "${change.list.size} apps"
         change.group == Group.CLUES && change.seen.size > 1 -> "${change.seen.size} lines"
         else -> ""
     }
     append("<span class=\"v\">$line</span></summary><div>")
     change.what?.let { append("<p class=\"dim\">${safe(it)}</p>") }
-    if (change.seen.isNotEmpty()) {
+    if (change.list.isNotEmpty()) for ((state, title) in LIST_PARTS) {
+        val apps = change.list.filter { it.state == state }
+        if (apps.isEmpty()) continue
+        append("<h3>$title <span>${apps.size}</span></h3>\n<ul>")
+        for (app in apps) append("<li>${safe(app.name ?: app.pkg)}${if (app.name == null) "" else "<small>${safe(app.pkg)}</small>"}</li>")
+        append("</ul>")
+    } else if (change.seen.isNotEmpty()) {
         append("<ul>")
         for ((i, seen) in change.seen.withIndex()) append("<li>${safe(seen)}${change.names.getOrNull(i)?.let { "<small>${safe(it)}</small>" }.orEmpty()}</li>")
         append("</ul>")

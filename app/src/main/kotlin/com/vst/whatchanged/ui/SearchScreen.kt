@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -52,15 +53,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vst.whatchanged.Found
+import com.vst.whatchanged.HiddenApp
 import com.vst.whatchanged.Hit
 import com.vst.whatchanged.PhoneNow
+import com.vst.whatchanged.Place
 import com.vst.whatchanged.R
 import com.vst.whatchanged.Report
 import com.vst.whatchanged.breakable
+import com.vst.whatchanged.findHidden
+import com.vst.whatchanged.hiddenCount
 import com.vst.whatchanged.search
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
-fun SearchScreen(phone: PhoneNow, report: Report?, onFound: (Found) -> Unit, onBack: () -> Unit) {
+fun SearchScreen(phone: PhoneNow, report: Report?, hidden: List<HiddenApp>?, onHidden: (Place) -> Unit, onFound: (Found) -> Unit, onBack: () -> Unit) {
     // Both are kept, so coming back from a page shows the same list again, without the keyboard on top of it.
     var query by rememberSaveable { mutableStateOf("") }
     var started by rememberSaveable { mutableStateOf(false) }
@@ -71,6 +79,15 @@ fun SearchScreen(phone: PhoneNow, report: Report?, onFound: (Found) -> Unit, onB
         started = true
     }
     val found = remember(query, phone, report) { search(query, phone, report) }
+    // There are many thousands, so this waits for a short break in the typing and stays off the screen's thread. Null means: still looking.
+    val inside by produceState<Pair<String, List<HiddenApp>>?>(null, query, hidden) {
+        if (hidden != null) {
+            delay(150)
+            value = query to withContext(Dispatchers.Default) { findHidden(query, hidden) }
+        }
+    }
+    val looking = inside?.first != query
+    val hits = if (query.isBlank()) emptyList() else inside?.second.orEmpty()
     val list = rememberLazyListState()
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     Box(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding()), contentAlignment = Alignment.TopCenter) {
@@ -89,7 +106,7 @@ fun SearchScreen(phone: PhoneNow, report: Report?, onFound: (Found) -> Unit, onB
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                         decorationBox = { field ->
                             Box(contentAlignment = Alignment.CenterStart) {
-                                if (query.isEmpty()) Text("Apps, versions, changes", style = text(16, 22, Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (query.isEmpty()) Text("Apps, changes, hidden texts", style = text(16, 22, Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 field()
                             }
                         },
@@ -106,11 +123,14 @@ fun SearchScreen(phone: PhoneNow, report: Report?, onFound: (Found) -> Unit, onB
                 contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 24.dp + insets.calculateBottomPadding()),
             ) {
                 if (query.isBlank()) item {
-                    val changed = if (report == null) "and the parts of the system." else "the parts of the system, and what changed."
-                    Text("Search in ${phone.apps.size} system apps, $changed".replace(" apps, and", " apps and"), Modifier.padding(top = 16.dp), style = text(15, 22, Muted))
-                } else if (found.isEmpty()) item {
+                    val changed = if (report == null) "the parts of the system" else "the parts of the system, what changed"
+                    val apps = hidden?.let { " of ${it.size} key apps, such as Settings" }.orEmpty()
+                    Text("Search in ${phone.apps.size} system apps, $changed, and the hidden texts$apps.", Modifier.padding(top = 16.dp), style = text(15, 22, Muted))
+                } else if (found.isEmpty() && hits.isEmpty()) item {
+                    if (looking) Text("Looking inside the apps…", Modifier.padding(top = 16.dp), style = text(15, 22, Muted)) else {
                     Text("Nothing found.", Modifier.padding(top = 16.dp), style = text(15, 22))
                     Text("Only system apps are listed here, not the apps you installed yourself.", Modifier.padding(top = 4.dp), style = text(14, 20, Muted))
+                    }
                 }
                 for (group in found) {
                     item {
@@ -120,6 +140,23 @@ fun SearchScreen(phone: PhoneNow, report: Report?, onFound: (Found) -> Unit, onB
                         }
                     }
                     items(group.list) { hit -> HitRow(hit) { onFound(hit.found) } }
+                }
+                if (hits.isNotEmpty()) item {
+                    Row(Modifier.padding(top = 20.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Hidden texts", Modifier.weight(1f).semantics { heading() }, style = text(14, 20, weight = FontWeight.SemiBold))
+                        Text(if (hits.size == 1) "1 app" else "${hits.size} apps", style = text(13, 20, Muted))
+                    }
+                    Panel {
+                        Text("Found inside the apps", style = text(14, 20, weight = FontWeight.SemiBold))
+                        Text("It may be in use already, or never launch.", style = text(14, 20, Muted))
+                    }
+                }
+                for (app in hits) item {
+                    Column(Modifier.padding(top = 16.dp)) {
+                        NextRow(app.label, hiddenCount(app), line = false) { onHidden(Place.Hidden(app, query.trim())) }
+                        app.texts.take(2).forEach { HiddenTextRow(it, onHidden) }
+                        app.names.take(2 - app.texts.take(2).size).forEach { HiddenNameRow(it) }
+                    }
                 }
             }
         }

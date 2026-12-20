@@ -117,7 +117,7 @@ private fun items(report: Report, group: Group): List<Item> = buildList {
 }
 
 @Composable
-fun SurprisesScreen(report: Report, start: Group, opened: Change?, older: Boolean, onBack: () -> Unit) {
+fun SurprisesScreen(report: Report, start: Group, opened: Change?, older: Boolean, onList: (Change) -> Unit, onBack: () -> Unit) {
     var group by remember(report) { mutableStateOf(start) }
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     Box(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding()), contentAlignment = Alignment.TopCenter) {
@@ -128,7 +128,7 @@ fun SurprisesScreen(report: Report, start: Group, opened: Change?, older: Boolea
             }
             key(group) {
                 val list = remember { items(report, group) }
-                val first = opened?.takeIf { it.group == group } ?: list.firstNotNullOfOrNull { (it as? Item.Row)?.change }
+                val first = opened?.takeIf { it.group == group } ?: list.firstNotNullOfOrNull { (it as? Item.Row)?.change?.takeIf { change -> change.list.isEmpty() } }
                 var open by remember { mutableStateOf(first) }
                 // Also shows the heading above the row that was tapped.
                 val index = if (opened == null || opened.group != group) 0 else (list.indexOfFirst { it is Item.Row && it.change === opened } - 1).coerceAtLeast(0)
@@ -150,6 +150,7 @@ fun SurprisesScreen(report: Report, start: Group, opened: Change?, older: Boolea
                             }
                             is Item.Row -> {
                                 val change = item.change
+                                if (change.list.isNotEmpty()) NextRow(change.title, change.first) { onList(change) } else
                                 Foldable(change.title, secondLine(change), open === change, { open = if (open === change) null else change }) { Details(change, settings = !older) }
                             }
                         }

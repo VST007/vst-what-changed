@@ -33,8 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.vst.whatchanged.BuildConfig
+import com.vst.whatchanged.Change
 import com.vst.whatchanged.Facts
 import com.vst.whatchanged.Found
+import com.vst.whatchanged.Group
 import com.vst.whatchanged.MainViewModel
 import com.vst.whatchanged.Message
 import com.vst.whatchanged.PhoneNow
@@ -91,11 +93,14 @@ fun AppRoot(model: MainViewModel) {
         // After an update the first page is about the changes, so the page without them is in the menu.
         menu = if (report == null) menu else listOf("Your phone now" to { model.places += Place.Now; Unit }) + menu,
         onSection = { section, change -> model.places += Place.Part(section, report, change) },
-        onSurprise = { group, change -> if (report != null) model.places += Place.Surprises(report, group, change) },
+        onSurprise = { group, change -> if (report != null) model.places += surprise(report, group, change) },
         onSearch = { model.places += Place.Search(report) }, onShare = { model.places += Place.Share(report) },
         // Only on the first page, never on top of an opened file or an older look at the phone.
         news = model.news.takeIf { onBack == null }, onNews = { open -> model.newsDone(); if (open) openUpdatePage(context) },
     )
+
+    val searching = model.places.any { it is Place.Search }
+    LaunchedEffect(searching, model.phone) { model.loadHidden(searching) }
 
     val pages = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize().background(Ink)) {
@@ -108,20 +113,22 @@ fun AppRoot(model: MainViewModel) {
             // Back shows a page where it was left, also when it was scrolled.
             else -> pages.SaveableStateProvider(if (place == null) 0 else System.identityHashCode(place)) {
                 when (place) {
-                    is Place.Surprises -> SurprisesScreen(place.report, place.group, place.open, place.older, back)
+                    is Place.Surprises -> SurprisesScreen(place.report, place.group, place.open, place.older, { model.places += listPlace(it) }, back)
                     is Place.Share -> ShareScreen(model, phone, place.report, back)
                     is Place.Part -> {
                         val shown = remember(phone, place) { if (place.older && place.report != null) phoneThen(place.report) else phone }
                         SectionScreen(place.section, shown, place.report, place.open, place.show, place.older, { model.places += Place.App(it, place.report) }, back)
                     }
-                    is Place.Search -> SearchScreen(phone, place.report, { found -> placeOf(found, phone, place.report)?.let { model.places += it } }, back)
-                    is Place.App -> AppScreen(place.app, phone, place.report, { clue -> if (place.report != null) model.places += Place.Surprises(place.report, clue.group, clue) }, back)
+                    is Place.Search -> SearchScreen(phone, place.report, model.hidden, { model.places += it }, { found -> placeOf(found, phone, place.report)?.let { model.places += it } }, back)
+                    is Place.Hidden -> HiddenScreen(place.app, place.query, { model.places += it }, back)
+                    is Place.Apps -> AppListScreen(place.title, place.name, place.list, back)
+                    is Place.App -> AppScreen(place.app, phone, place.report, { clue -> if (place.report != null) model.places += surprise(place.report, clue.group, clue) }, back)
                     Place.History -> HistoryScreen(model, { model.result?.let { model.places += Place.Result(it) } }, { model.places += Place.Older(it) }, back)
                     is Place.Older -> {
                         val report = place.kept.report
                         OlderScreen(
                             place.kept, { section, change -> model.places += Place.Part(section, report, change, older = true) },
-                            { group, change -> model.places += Place.Surprises(report, group, change, older = true) }, back,
+                            { group, change -> model.places += surprise(report, group, change, older = true) }, back,
                         )
                     }
                     is Place.Result -> Phone(phone, place.report, back)
@@ -167,11 +174,17 @@ fun AppRoot(model: MainViewModel) {
     }
 }
 
+/** A list of apps has a page of its own, everything else opens in its group. */
+private fun surprise(report: Report, group: Group, change: Change?, older: Boolean = false): Place =
+    if (change != null && change.list.isNotEmpty()) listPlace(change) else Place.Surprises(report, group, change, older)
+
+private fun listPlace(change: Change) = Place.Apps(change.title, change.names.firstOrNull().orEmpty(), change.list)
+
 /** The page for something that was found: the same ones that the lists open. */
 private fun placeOf(found: Found, phone: PhoneNow, report: Report?): Place? = when (found) {
     is Found.App -> phone.apps.firstOrNull { it.pkg == found.pkg }?.let { Place.App(it, report) }
     is Found.Part -> Place.Part(if (found.title == "Modem") Section.NETWORK else Section.HOOD, report, null, show = found.title)
-    is Found.Changed -> if (report == null) null else if (found.change.group in SURPRISES) Place.Surprises(report, found.change.group, found.change)
+    is Found.Changed -> if (report == null) null else if (found.change.group in SURPRISES) surprise(report, found.change.group, found.change)
     else Place.Part(sectionOf(found.change), report, found.change)
 }
 

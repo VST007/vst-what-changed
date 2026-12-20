@@ -63,6 +63,9 @@ class Store(private val context: Context) {
         return runCatching { PhoneNow.ofSnapshot(JSONObject(current.readText())).also { writeSafely(phoneFile, it.toJson()) } }.getOrNull()
     }
 
+    /** The texts and names inside the key apps of this build. Opens the whole snapshot, so not for the main thread. */
+    fun hidden(): List<HiddenApp> = if (!current.exists()) emptyList() else runCatching { hiddenTexts(JSONObject(current.readText())) }.getOrDefault(emptyList())
+
     /** Looks at the update, unless that is already done: then null. Uses the snapshot of this build if there is one. */
     fun lookAtUpdate(progress: (String) -> Unit): Report? = synchronized(LOCK) {
         if (!updateWaiting()) return null

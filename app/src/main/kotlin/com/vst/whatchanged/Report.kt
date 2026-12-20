@@ -64,7 +64,8 @@ class Report(val from: Facts, val to: Facts, val result: Comparison, val fromFil
             for (c in result.changes) all.put(
                 JSONObject().put("group", c.group.name).put("title", c.title).put("before", c.before).put("after", c.after).put("what", c.what)
                     .put("seen", JSONArray(c.seen)).put("label", c.label).put("score", c.score).put("personal", c.personal).put("pkg", c.pkg)
-                    .put("minor", c.minor).put("names", JSONArray(c.names)),
+                    .put("minor", c.minor).put("names", JSONArray(c.names))
+                    .put("list", JSONArray(c.list.map { JSONArray().put(it.pkg).put(it.name ?: "").put(it.state.name) })),
             )
         })
 
@@ -75,6 +76,7 @@ class Report(val from: Facts, val to: Facts, val result: Comparison, val fromFil
                 Change(
                     Group.valueOf(c.getString("group")), c.getString("title"), c.text("before"), c.text("after"), c.text("what"), c.list("seen"),
                     c.text("label"), c.getInt("score"), c.getBoolean("personal"), c.text("pkg"), c.getBoolean("minor"), c.list("names"),
+                    c.optJSONArray("list")?.let { all -> List(all.length()) { all.getJSONArray(it) } }.orEmpty().map { Listed(it.getString(0), it.getString(1).ifEmpty { null }, InList.valueOf(it.getString(2))) },
                 )
             }
             return Report(
@@ -220,7 +222,7 @@ fun topLine(change: Change): Pair<String, String> = when {
     change.title == "Kernel" && change.before == change.after -> "Kernel rebuilt" to "Same version, ${change.after}"
     change.title == "Security patch" && change.before != null && change.after != null -> change.title to patchSpan(change.before, change.after)
     // The first new text says more than the title, which is made from names inside the app. Switches have their number in the title.
-    change.group == Group.CLUES -> change.title to (change.label ?: CLUE) + (change.seen.firstOrNull()?.takeIf { "switches" !in change.title }?.let { ": “$it”" } ?: "")
+    change.group == Group.CLUES -> change.title to (change.label ?: CLUE) + (change.first?.takeIf { "switches" !in change.title }?.let { ": $it" } ?: "")
     change.before != null && change.after != null -> change.title to "${change.before} to ${change.after}"
     change.group == Group.APPS && change.pkg != null -> change.title to if (change.after == null) "Removed" else "New system app"
     else -> change.title to change.seen.firstOrNull().orEmpty()

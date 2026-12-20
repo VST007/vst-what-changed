@@ -7,7 +7,7 @@ See what a system update changed on your phone. A free, open-source Android app 
 It saves a snapshot of your phone before an update, notices the update by itself, and shows what is different: new,
 removed and updated system apps, the security patch, kernel, GPU driver and modem, and clues about features that aren't out yet.
 
-**This is a beta.** It is made for **Samsung Galaxy and Google Pixel** phones. OPPO and other brands have basic support.
+**This is a beta.** It is made for **Samsung Galaxy and Google Pixel** phones. OPPO, Xiaomi, Redmi, POCO and other brands have basic support.
 
 **Private by design.** No internet permission, no ads, no accounts, no tracking. The app sees the list of your apps, but never looks
 inside your own ones, and nothing leaves your phone unless you share it: [what the app reads, and why](PRIVACY.md).
@@ -19,17 +19,16 @@ inside your own ones, and nothing leaves your phone unless you share it: [what t
   <img src="docs/screenshots/search.webp" width="24%" alt="Search: clues and system apps that fit the word ims">
 </p>
 
-## New in 1.0-beta2
+## New in 1.0-beta3
 
-- **Search** for apps, versions, changes and clues
-- **A page for every system app:** what it does, its size and permissions, and what the last update changed
-- **Update history:** the result of every update stays
-- **One sentence** on top of each result that says what kind of update it was
-- **HTML report without an update:** show a new phone with all its system apps
-- **Check for updates** in the menu, still without internet access in the app
+- **Search in hidden texts:** type a word such as "scam" and see where it appears inside the key system apps, also without an update
+- **System UI on Samsung** can be read now, on One UI 9.0 and the 9.5 beta
+- **Lists of apps inside the system**, such as Samsung's AI agent apps: what an update added or removed
+- **Xiaomi, Redmi and POCO:** basic support
+- **The Update button** looks for your phone maker's own update page first
 
-All changes: [release notes](https://github.com/VST007/vst-what-changed/releases). **Coming from beta 1?** Download beta 2 and install it over the old app.
-Don't uninstall it first: your snapshots and your last result stay.
+All changes: [release notes](https://github.com/VST007/vst-what-changed/releases). **Coming from an older beta?** Download beta 3 and install it over the old app.
+Don't uninstall it first: your snapshots and results stay.
 
 ## Install
 
@@ -51,7 +50,8 @@ Each release lists the APK's SHA-256, so you can check that your download is the
 - **Uninvited:** apps that came back and permissions that were switched on.
 - **Search, and a page for every system app:** what it does, its version, size and permissions, and what the last update changed in it.
 - **Update history:** every result stays on your phone, one for each update.
-- **Clues:** new texts and feature switches inside the system and its apps. Not confirmed: the feature may never launch.
+- **Search in hidden texts:** what is written inside key system apps such as Settings and Camera. It may be in use already, or never launch.
+- **Clues:** new texts, lists of apps and feature switches inside the system and its apps. Not confirmed: the feature may never launch.
 - **Share:** a picture for posts and videos, or one HTML file that works offline: every change, or your phone as it is now. Your own apps are never in them.
 - **Snapshot files:** save your phone as it is now or as it was before the update, for after a factory reset or for others with the
   same phone model.
@@ -81,4 +81,4 @@ Kotlin and Jetpack Compose, minSdk 33. GitHub Actions runs the tests, builds the
 The code is under the [GNU General Public License v3.0](LICENSE): you may use, change and share it, and changed versions
 that you share must stay open under the same license. Fonts and libraries: [CREDITS.md](CREDITS.md).
 
-This project is not connected to Samsung, Google or any other phone maker.
+This project is not connected to Samsung, Google, Xiaomi or any other phone maker.

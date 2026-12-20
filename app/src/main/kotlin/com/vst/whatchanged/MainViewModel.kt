@@ -27,6 +27,10 @@ sealed interface Place {
     class Share(val report: Report?) : Place
     class Surprises(val report: Report, val group: Group, val open: Change?, val older: Boolean = false) : Place
     class Search(val report: Report?) : Place
+    /** Everything that a search found inside one app. */
+    class Hidden(val app: HiddenApp, val query: String) : Place
+    /** A list of apps inside the system. */
+    class Apps(val title: String, val name: String, val list: List<Listed>) : Place
     class App(val app: PhoneApp, val report: Report?) : Place
     data object History : Place
     /** An older update. Its page is made only from what was kept. */
@@ -128,6 +132,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun shareReport(phone: PhoneNow, report: Report?) =
         work(null) { sendReport(getApplication(), htmlReport(getApplication(), phone, report), (if (report == null) shareName(phone) else shareName(report)) + ".html") }
+
+    /** What is inside the key apps. Only in memory while a search is open, because it is big. */
+    var hidden by mutableStateOf<List<HiddenApp>?>(null)
+        private set
+
+    suspend fun loadHidden(searching: Boolean) {
+        hidden = if (!searching) null else hidden ?: withContext(Dispatchers.IO) { store.hidden() }
+    }
 
     suspend fun history(): List<Kept> = withContext(Dispatchers.IO) { store.history() }
 

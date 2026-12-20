@@ -255,4 +255,45 @@ class CompareTest {
         assertTrue(compare(snap(app("a.b", edit = read())), snap(app("a.b", 2, code = "c2", edit = read()))).unread.isEmpty())
     }
 
+    private val agents = "config_DefaultRonAgentAllowPackages"
+    private fun system(vararg texts: Pair<String, String>, agent: Boolean = true) = snap(
+        app("android"), app("com.example.agent") { put("label", "Example Agent") }, app("com.example.mine", system = false) { put("label", "My secret app") },
+        probes = mapOf("model" to "samsung SM-X1"), texts = mapOf("android" to texts.toList() + ("a_title" to "Hello there") + ("b_title" to "Good day")),
+    )
+
+    @Test fun listOfAppsShowsWhatWasAddedAndRemoved() {
+        val a = system(agents to "com.openai.chatgpt:com.example.agent:com.example.old:com.example.mine")
+        val b = system(agents to "com.openai.chatgpt:com.example.agent:com.anthropic.claude:com.example.mine")
+        val result = compare(a, b)
+        val change = result.changes.single()
+        assertEquals("Samsung's list of AI agent apps", change.title)
+        assertEquals(listOf("Added: Claude", "Removed: com.example.old"), change.seen)
+        assertEquals(listOf("Claude/NEW", "null/REMOVED", "ChatGPT/STILL", "Example Agent/STILL", "null/STILL"), change.list.map { "${it.name}/${it.state}" })
+        assertEquals(listOf(change), result.top)
+        // The same list in another order is no change, and a shared result never says that a person has an app.
+        assertTrue(compare(a, system(agents to "com.example.mine:com.example.old:com.openai.chatgpt:com.example.agent")).changes.isEmpty())
+        val report = Report(Facts.ofSnapshot(a), Facts.ofSnapshot(b), result, false)
+        assertFalse("secret" in report.toJson().toString())
+        val back = Report.from(report.toJson()).result.changes.single()
+        assertEquals(change.list.map { "${it.pkg}${it.name}${it.state}" }, back.list.map { "${it.pkg}${it.name}${it.state}" })
+        assertEquals("Clue, not confirmed: Added: Claude", topLine(back).second)
+    }
+
+    @Test fun newListIsNamedAsNew() {
+        val change = compare(system(), system(agents to "com.openai.chatgpt:com.example.agent:com.example.x")).changes.single()
+        assertEquals(listOf("New list with 3 apps: ChatGPT, Example Agent, com.example.x"), change.seen)
+        val gone = compare(system(agents to "com.openai.chatgpt:com.example.agent:com.example.x"), system()).changes.single()
+        assertTrue(gone.seen.single().startsWith("List removed"))
+        // Without the older texts nobody can tell.
+        assertTrue(compare(snap(app("android")), system(agents to "com.a.b:com.c.d:com.e.f")).of(Group.CLUES).isEmpty())
+    }
+
+    @Test fun onlyRealListsAreLists() {
+        assertNull(appList("Open Settings. Then tap Wi-Fi, and wait."))
+        assertNull(appList("com.example.one"))
+        assertNull(appList("1.2.3:4.5.6:7.8.9"))
+        assertEquals(3, appList("com.a.b;com.c.d;\ncom.e.f;com.a.b")?.size)
+        assertEquals("OPPO's list of apps in search", listTitle("global_search_pkgs", "OPPO PMX110"))
+        assertEquals("Google's list of apps: Magic helper", listTitle("config_magicHelperPackages", "Google Pixel"))
+    }
 }

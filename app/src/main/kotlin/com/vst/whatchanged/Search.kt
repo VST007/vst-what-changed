@@ -43,6 +43,11 @@ fun search(query: String, phone: PhoneNow, report: Report?): List<Hits> {
     }
     fun surprises(group: Group) = changes.filter { it.group == group && !it.minor }.mapNotNull { change ->
         // The text that holds the words says more than the title.
+        if (change.list.isNotEmpty()) {
+            val apps = change.list.joinToString("\n") { "${it.name.orEmpty()} ${it.pkg}" }
+            if (!fits(change.title, change.what, apps)) return@mapNotNull null
+            return@mapNotNull Hit(change.title, (change.label ?: CLUE) + change.first?.let { ": $it" }.orEmpty(), "", false, Found.Changed(change))
+        }
         val i = (change.seen.indices).firstOrNull { i -> fits(change.seen[i], change.names.getOrNull(i)) }
         if (i == null && !fits(change.title, change.what, change.pkg, change.seen.joinToString("\n"))) return@mapNotNull null
         val text = change.seen.getOrNull(i ?: 0)

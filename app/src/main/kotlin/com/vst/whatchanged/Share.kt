@@ -66,7 +66,7 @@ private fun shareRow(change: Change, counted: Boolean): ShareRow {
     fun words(text: String) = ShareRow(title, tag, null, if (text.isEmpty()) emptyList() else listOf(text to false), sentence = true, counted = counted)
     return when {
         // The label is in the corner, so it isn't said twice. Switches have their number in the title, and tiles their name.
-        change.group == Group.CLUES -> words(change.seen.firstOrNull()?.takeIf { "switches" !in change.title }?.let { "“$it”" }.orEmpty())
+        change.group == Group.CLUES -> words(change.first?.takeIf { "switches" !in change.title }.orEmpty())
         before == null && after != null && change.group == Group.APPS -> ShareRow(title, "New system app", null, listOf(after to true), counted = counted)
         before != null && after == null -> ShareRow(title, "Removed", null, listOf(before to false))
         before == null || after == null -> words(line)

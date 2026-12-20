@@ -27,7 +27,12 @@ class Change(
     val minor: Boolean = false,
     /** For new texts: their names inside the app, in the same order as [seen]. Empty if the app hides them. */
     val names: List<String> = emptyList(),
-)
+    /** For a list of apps inside the system: all of them, with what is new or gone. */
+    val list: List<Listed> = emptyList(),
+) {
+    /** The first thing that was seen. A text from an app gets quotes, our own words don't. */
+    val first get() = seen.firstOrNull()?.let { if (list.isEmpty()) "“$it”" else it }
+}
 
 /**
  * [same] are the well-known system parts that did not change, [noNewTexts] the key apps without new texts.
@@ -91,6 +96,7 @@ class Comparer(
         systemApps()
         if (samePhone) uninvited()
         tiles()
+        lists()
         switches()
         val warnings = ArrayList<String>()
         if (probe(old, "model") != probe(new, "model")) warnings += "These snapshots are from different phone models."
@@ -308,7 +314,7 @@ class Comparer(
         val knownNames = before.mapTo(HashSet()) { it.first }
         // Many Google apps hide the names of their texts, so all have the same one. Then only the text itself counts.
         val hidden = now.distinctBy { it.first }.size < now.size / 2
-        val fresh = now.filter { (n, t) -> crc(t) !in knownTexts && (hidden || !isInternal(n)) }
+        val fresh = now.filter { (n, t) -> crc(t) !in knownTexts && (hidden || !isInternal(n)) && appList(t) == null }
             .map { (n, t) -> n to plain(t) }.distinctBy { it.second }
         val (reworded, added) = fresh.partition { (n, _) -> !hidden && crc(n) in knownNames }
         val store = b.optBoolean("updatedOutsideSystem") && a.optLong("versionCode") != b.optLong("versionCode")
@@ -351,6 +357,37 @@ class Comparer(
             for (tile in added(before, app, "tiles")) {
                 val title = words(tile.substringAfterLast('.').removeSuffix("Service").removeSuffix("Tile"))
                 out += Change(Group.CLUES, "New Quick Settings tile in ${name(pkg)}: $title", label = CLUE, score = if (app.optBoolean("updatedOutsideSystem")) 0 else 75, pkg = pkg)
+            }
+        }
+    }
+
+    /** Lists of apps that the maker keeps inside the system, such as the ones that may do something special. */
+    private fun lists() {
+        for (pkg in CLUE_APPS) {
+            val before = full(old, pkg).orEmpty()
+            val now = full(new, pkg).orEmpty()
+            // Without the texts nobody can tell what was in the list. Hidden names are all the same, so they can't be paired.
+            if (before.isEmpty() || now.isEmpty() || listOf(before, now).any { all -> all.distinctBy { it.first }.size < all.size / 2 }) continue
+            val (a, b) = listOf(before, now).map { all -> all.mapNotNull { (name, text) -> appList(text, 1)?.let { name to it } }.toMap() }
+            val texts = before.toMap()
+            val store = newApps[pkg]?.optBoolean("updatedOutsideSystem") == true
+            for (name in (a.keys + b.keys).sorted()) {
+                val from = a[name].orEmpty()
+                val to = b[name].orEmpty()
+                if (maxOf(from.size, to.size) < 3 || isLibrary(name) || from.toSet() == to.toSet()) continue
+                fun app(full: String, state: InList) = Listed(full, listedName(full, (newApps[full] ?: oldApps[full])?.takeIf { it.optBoolean("system") }?.optString("label")), state)
+                val added = (to - from.toSet()).map { app(it, InList.NEW) }
+                val gone = (from - to.toSet()).map { app(it, InList.REMOVED) }
+                val whole = name !in texts
+                out += Change(
+                    Group.CLUES, listTitle(name, probe(new, "model")), what = if (pkg == "android") "A list inside Android" else "A list inside ${name(pkg)}",
+                    seen = listOfNotNull(
+                        added.ifEmpty { null }?.let { (if (whole) "New list with ${it.size} apps: " else "Added: ") + shortList(it) },
+                        gone.ifEmpty { null }?.let { (if (to.isEmpty()) "List removed, it had: " else "Removed: ") + shortList(it) },
+                    ),
+                    label = if (store) "$CLUE. $MAYBE_STORE" else CLUE, score = if (store) 0 else if (added.isEmpty()) 40 else 70, pkg = pkg,
+                    names = listOf(name), list = added + gone + to.filter { it in from }.map { app(it, InList.STILL) },
+                )
             }
         }
     }
@@ -460,7 +497,12 @@ internal fun topics(texts: List<Pair<String, String>>, hidden: Boolean): Map<Str
 internal fun isInternal(name: String) =
     name.startsWith("keywords_") || name.startsWith("config_") ||
         Regex("_(pre)?conditions?$|_purpose$|_purpose_|_invalid_|_behavior$").containsMatchIn(name) ||
-        Regex("^(abc|mtrl|m3|m3c|material|exo|design|androidx|common_google_play_services)_").containsMatchIn(name)
+        isLibrary(name)
+
+private val LIBRARY = Regex("^(abc|mtrl|m3|m3c|material|exo|design|androidx|common_google_play_services|wifitrackerlib)_")
+
+/** Belongs to a common building block that many apps contain. */
+internal fun isLibrary(name: String) = LIBRARY.containsMatchIn(name)
 
 /** Turns "{count, plural, =1 {# device} other {# devices}}" into "… devices", and "%1$s" into "…". */
 internal fun plain(text: String): String {

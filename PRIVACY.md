@@ -8,7 +8,7 @@ VST What Changed has no internet permission, no accounts, no ads and no analytic
   This includes your own apps, only to warn you if an update changes them, for example by switching one back on or giving it a new
   permission. The app never looks inside them.
 - Facts about the system: model, Android version, build, security patch, kernel, GPU driver, modem, default apps.
-- Texts and feature switches inside system apps.
+- Texts, names of screens and pictures, and feature switches inside system apps. Searching in them happens only on your phone.
 
 ## What stays on your phone
 
