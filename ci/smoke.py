@@ -35,6 +35,18 @@ def read(path):
     fail(f"{path} is not a good file")
 
 
+def read_saved(name):
+    """A file in Downloads. The connection sometimes gives nothing back, but a file that is really empty still fails."""
+    for attempt in range(3):
+        data = adb("exec-out", f"cat /sdcard/Download/{name}", binary=True)
+        try:
+            return json.loads(data)
+        except ValueError:
+            print("not readable:", name, len(data), data[:200], sh(f"ls -l /sdcard/Download/{name}", check=False))
+            time.sleep(5)
+    fail(f"{name} is not a good file")
+
+
 def shot(name):
     time.sleep(1.5)
     with open(f"out/{name}.png", "wb") as f:
@@ -483,7 +495,7 @@ for i, (choice, patch) in enumerate((("This phone now", None), ("Before the upda
     newest = sh("ls -t /sdcard/Download/").split()[0]
     print("saved", newest)
     assert newest.startswith("vst-snapshot-") and ("AE3A-240806-005" in newest) == bool(patch), newest
-    shared = json.loads(adb("exec-out", f"cat /sdcard/Download/{newest}", binary=True))
+    shared = read_saved(newest)
     assert (shared["probes"]["securityPatch"]["value"] == patch) == bool(patch)
     assert all(a["system"] and "permissionsOn" not in a for a in shared["apps"])
     assert PKG not in json.dumps(shared["apps"]) and "default.browser" not in shared["probes"]
