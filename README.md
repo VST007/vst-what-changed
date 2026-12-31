@@ -73,7 +73,7 @@ settings, and changes inside the camera or modem firmware. So the app never clai
 
 ## Build it
 
-VST What Changed is designed and maintained by VelianSpeaksTech. The code is written with Claude, an AI assistant. It is all public, so anyone can check it.
+**Who makes this?** I'm VelianSpeaksTech, a tech reviewer on YouTube. I co-build this app with Claude, an AI assistant: we trade ideas, Claude writes the code, and I test it on my own phones, call out what needs fixing, and decide what ships. All the code is public, so anyone can check what the app reads on your phone.
 
 Kotlin and Jetpack Compose, minSdk 33. GitHub Actions runs the tests, builds the APK and uses the app on an emulated phone
 (`ci/smoke.py`). Making a release: [RELEASING.md](RELEASING.md).
