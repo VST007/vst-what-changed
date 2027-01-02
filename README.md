@@ -1,6 +1,11 @@
 # VST What Changed
 
-[![Downloads](https://img.shields.io/github/downloads/VST007/vst-what-changed/total?label=downloads&color=F2B84B)](https://github.com/VST007/vst-what-changed/releases) [![Release](https://img.shields.io/github/v/release/VST007/vst-what-changed?include_prereleases&label=release)](https://github.com/VST007/vst-what-changed/releases)
+<p>
+<a href="https://github.com/VST007/vst-what-changed/releases"><img align="middle" src="https://img.shields.io/github/v/release/VST007/vst-what-changed?include_prereleases&style=for-the-badge&label=Download&color=F2B84B" alt="Download the latest version"></a>
+<a href="https://youtu.be/7GQ3PMyO-vc"><img align="middle" src="https://img.shields.io/badge/Watch_on-YouTube-FF3B3B?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch the video on YouTube"></a>
+<a href="https://github.com/VST007/vst-what-changed/releases"><img align="middle" src="https://img.shields.io/github/downloads/VST007/vst-what-changed/total?label=downloads&color=F2B84B" alt="Downloads"></a>
+<a href="https://github.com/VST007/vst-what-changed/issues/new?template=problem.yml"><img align="middle" src="https://img.shields.io/badge/report_a-problem-6B717C" alt="Report a problem"></a>
+</p>
 
 See what a system update changed on your phone. A free, open-source Android app from the VelianSpeaksTech channel.
 
